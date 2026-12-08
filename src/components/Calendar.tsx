@@ -55,13 +55,13 @@ export function Calendar({
   return (
     <div className="bg-white dark:bg-gray-800 rounded-2xl shadow-sm border border-gray-200 dark:border-gray-700 overflow-hidden flex flex-col h-full transition-colors">
       {/* Header */}
-      <div className="p-4 border-b border-gray-200 dark:border-gray-700 flex items-center justify-between bg-gray-50/50 dark:bg-gray-800/50">
-        <div className="flex items-center gap-1">
-          <button onClick={onPrevYear} className="p-1.5 text-gray-500 hover:text-gray-900 dark:text-gray-400 dark:hover:text-white hover:bg-gray-200 dark:hover:bg-gray-700 rounded-md transition-colors" title="Previous Year">
-            <ChevronsLeft className="w-5 h-5" />
+      <div className="p-3 sm:p-4 border-b border-gray-200 dark:border-gray-700 flex items-center justify-between bg-gray-50/50 dark:bg-gray-800/50">
+        <div className="flex items-center gap-0.5 sm:gap-1">
+          <button onClick={onPrevYear} className="p-1 sm:p-1.5 text-gray-500 hover:text-gray-900 dark:text-gray-400 dark:hover:text-white hover:bg-gray-200 dark:hover:bg-gray-700 rounded-md transition-colors" title="Previous Year">
+            <ChevronsLeft className="w-4 h-4 sm:w-5 sm:h-5" />
           </button>
-          <button onClick={onPrevMonth} className="p-1.5 text-gray-500 hover:text-gray-900 dark:text-gray-400 dark:hover:text-white hover:bg-gray-200 dark:hover:bg-gray-700 rounded-md transition-colors" title="Previous Month">
-            <ChevronLeft className="w-5 h-5" />
+          <button onClick={onPrevMonth} className="p-1 sm:p-1.5 text-gray-500 hover:text-gray-900 dark:text-gray-400 dark:hover:text-white hover:bg-gray-200 dark:hover:bg-gray-700 rounded-md transition-colors" title="Previous Month">
+            <ChevronLeft className="w-4 h-4 sm:w-5 sm:h-5" />
           </button>
         </div>
         
@@ -69,7 +69,7 @@ export function Calendar({
           <select 
             value={currentMonth}
             onChange={(e) => onChangeMonth(Number(e.target.value))}
-            className="text-base sm:text-xl font-bold text-gray-900 dark:text-white bg-transparent outline-none cursor-pointer hover:bg-gray-200 dark:hover:bg-gray-700 rounded-md p-1 pr-1 sm:pr-6"
+            className="text-sm sm:text-base md:text-xl font-bold text-gray-900 dark:text-white bg-transparent outline-none cursor-pointer hover:bg-gray-200 dark:hover:bg-gray-700 rounded-md p-0.5 sm:p-1 pr-1 sm:pr-6"
           >
             {MONTH_NAMES.map((name, index) => (
               <option key={index} value={index}>{name}</option>
@@ -78,7 +78,7 @@ export function Calendar({
           <select
             value={currentYear}
             onChange={(e) => onChangeYear(Number(e.target.value))}
-            className="text-base sm:text-xl font-bold text-gray-900 dark:text-white bg-transparent outline-none cursor-pointer hover:bg-gray-200 dark:hover:bg-gray-700 rounded-md p-1 pr-1 sm:pr-6"
+            className="text-sm sm:text-base md:text-xl font-bold text-gray-900 dark:text-white bg-transparent outline-none cursor-pointer hover:bg-gray-200 dark:hover:bg-gray-700 rounded-md p-0.5 sm:p-1 pr-1 sm:pr-6"
           >
             {Array.from({ length: 25 }, (_, i) => 2026 + i).map(year => (
               <option key={year} value={year}>{year}</option>
@@ -86,27 +86,27 @@ export function Calendar({
           </select>
         </div>
         
-        <div className="flex items-center gap-1">
-          <button onClick={onNextMonth} className="p-1.5 text-gray-500 hover:text-gray-900 dark:text-gray-400 dark:hover:text-white hover:bg-gray-200 dark:hover:bg-gray-700 rounded-md transition-colors" title="Next Month">
-            <ChevronRight className="w-5 h-5" />
+        <div className="flex items-center gap-0.5 sm:gap-1">
+          <button onClick={onNextMonth} className="p-1 sm:p-1.5 text-gray-500 hover:text-gray-900 dark:text-gray-400 dark:hover:text-white hover:bg-gray-200 dark:hover:bg-gray-700 rounded-md transition-colors" title="Next Month">
+            <ChevronRight className="w-4 h-4 sm:w-5 sm:h-5" />
           </button>
-          <button onClick={onNextYear} className="p-1.5 text-gray-500 hover:text-gray-900 dark:text-gray-400 dark:hover:text-white hover:bg-gray-200 dark:hover:bg-gray-700 rounded-md transition-colors" title="Next Year">
-            <ChevronsRight className="w-5 h-5" />
+          <button onClick={onNextYear} className="p-1 sm:p-1.5 text-gray-500 hover:text-gray-900 dark:text-gray-400 dark:hover:text-white hover:bg-gray-200 dark:hover:bg-gray-700 rounded-md transition-colors" title="Next Year">
+            <ChevronsRight className="w-4 h-4 sm:w-5 sm:h-5" />
           </button>
         </div>
       </div>
 
       {/* Grid */}
-      <div className="flex-1 p-4">
-        <div className="grid grid-cols-7 gap-2 mb-2">
+      <div className="flex-1 p-2 sm:p-4">
+        <div className="grid grid-cols-7 gap-1 sm:gap-2 mb-1.5 sm:mb-2">
           {DAY_NAMES.map(day => (
-            <div key={day} className="text-center text-xs font-semibold text-gray-500 dark:text-gray-400 uppercase tracking-wider">
+            <div key={day} className="text-center text-[10px] sm:text-xs font-semibold text-gray-500 dark:text-gray-400 uppercase tracking-wider">
               {day}
             </div>
           ))}
         </div>
         
-        <div className="grid grid-cols-7 gap-2">
+        <div className="grid grid-cols-7 gap-1 sm:gap-2">
           {blanks.map(blank => (
             <div key={`blank-${blank}`} className="aspect-square opacity-0"></div>
           ))}

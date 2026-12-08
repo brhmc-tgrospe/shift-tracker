@@ -1,17 +1,18 @@
 import React, { useEffect, useState, useMemo } from 'react';
 import { useAuth } from '../context/AuthContext';
-import { Users, Calendar, Moon, Sun, Briefcase, Coffee, Umbrella, ChevronRight, X } from 'lucide-react';
+import { Users, Calendar, Briefcase, Coffee, Umbrella, Sparkles, ChevronRight, X } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { motion, AnimatePresence } from 'framer-motion';
+import { formatShiftLabel } from '../types';
 
 interface MetricUser {
   id: number;
   username: string;
   firstName: string;
   lastName: string;
-  department_name: string;
-  shift: string;
-  hours: number;
+  department_name: string | null;
+  shift: string | null;
+  hours: number | null;
 }
 
 interface MetricData {
@@ -23,6 +24,7 @@ interface DashboardMetrics {
   working: MetricData;
   dayOff: MetricData;
   onLeave: MetricData;
+  onHoliday: MetricData;
 }
 
 export function AdminDashboard() {
@@ -42,8 +44,8 @@ export function AdminDashboard() {
         if (!res.ok) throw new Error('Failed to fetch metrics');
         const data = await res.json();
         setMetrics(data);
-      } catch (err: any) {
-        setError(err.message);
+      } catch (err: unknown) {
+        setError(err instanceof Error ? err.message : 'Failed to fetch metrics');
       } finally {
         setIsLoading(false);
       }
@@ -76,7 +78,7 @@ export function AdminDashboard() {
         <p className="text-gray-500 dark:text-gray-400 mt-1">Today's workforce status at a glance.</p>
       </div>
 
-      <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
         <MetricCard 
           title="Total Working Today" 
           count={metrics.working.count} 
@@ -97,6 +99,13 @@ export function AdminDashboard() {
           icon={<Umbrella className="w-6 h-6 text-teal-600 dark:text-teal-400" />} 
           bgColor="bg-teal-50 dark:bg-teal-900/20"
           onClick={() => handleCardClick('On-Leave Today', metrics.onLeave.users)}
+        />
+        <MetricCard 
+          title="Total On Holiday Today" 
+          count={metrics.onHoliday?.count ?? 0} 
+          icon={<Sparkles className="w-6 h-6 text-rose-600 dark:text-rose-400" />} 
+          bgColor="bg-rose-50 dark:bg-rose-900/20"
+          onClick={() => handleCardClick('On Holiday Today', metrics.onHoliday?.users ?? [])}
         />
       </div>
 
@@ -162,12 +171,20 @@ function UsersModal({ title, users, onClose }: { title: string, users: MetricUse
   const [deptFilter, setDeptFilter] = useState<string>('all');
 
   const uniqueShifts = useMemo(() => {
-    const shifts = new Set(users.map(u => u.shift).filter(s => s && s !== 'free' && s !== 'off'));
+    const shifts = new Set(
+      users
+        .map(u => u.shift)
+        .filter((s): s is string => Boolean(s) && s !== 'free' && s !== 'off')
+    );
     return Array.from(shifts).sort();
   }, [users]);
 
   const uniqueDepts = useMemo(() => {
-    const depts = new Set(users.map(u => u.department_name).filter(Boolean));
+    const depts = new Set(
+      users
+        .map(u => u.department_name)
+        .filter((d): d is string => Boolean(d))
+    );
     return Array.from(depts).sort();
   }, [users]);
 
@@ -206,9 +223,9 @@ function UsersModal({ title, users, onClose }: { title: string, users: MetricUse
           </button>
         </div>
 
-        {(uniqueShifts.length > 0 || uniqueDepts.length > 0) && (
+        {(uniqueShifts.length > 1 || uniqueDepts.length > 0) && (
           <div className="p-4 border-b border-gray-100 dark:border-gray-700 flex flex-col sm:flex-row gap-4 bg-gray-50 dark:bg-gray-800/50">
-            {uniqueShifts.length > 0 && (
+            {uniqueShifts.length > 1 && (
               <select
                 value={shiftFilter}
                 onChange={(e) => setShiftFilter(e.target.value)}
@@ -216,7 +233,7 @@ function UsersModal({ title, users, onClose }: { title: string, users: MetricUse
               >
                 <option value="all">All Shifts</option>
                 {uniqueShifts.map(shift => (
-                  <option key={shift} value={shift}>{shift}</option>
+                  <option key={shift} value={shift}>{formatShiftLabel(shift)}</option>
                 ))}
               </select>
             )}
@@ -246,7 +263,7 @@ function UsersModal({ title, users, onClose }: { title: string, users: MetricUse
                 <li key={u.id} className="p-4 hover:bg-gray-50 dark:hover:bg-gray-700/50 rounded-xl transition-colors flex items-center justify-between gap-4">
                   <div className="flex items-center gap-3 overflow-hidden">
                     <div className="flex-shrink-0 w-10 h-10 rounded-full bg-indigo-100 dark:bg-indigo-900/50 text-indigo-600 dark:text-indigo-400 flex items-center justify-center font-bold text-sm">
-                      {u.firstName[0]}{u.lastName[0]}
+                      {u.firstName?.[0] ?? ''}{u.lastName?.[0] ?? ''}
                     </div>
                     <div className="truncate">
                       <p className="text-sm font-semibold text-gray-900 dark:text-white truncate">
@@ -259,7 +276,7 @@ function UsersModal({ title, users, onClose }: { title: string, users: MetricUse
                   </div>
                   {u.shift && u.shift !== 'free' && (
                     <span className="flex-shrink-0 px-2.5 py-1 text-xs font-medium bg-gray-100 dark:bg-gray-700 text-gray-600 dark:text-gray-300 rounded-full whitespace-nowrap">
-                      {u.shift}
+                      {formatShiftLabel(u.shift)}
                     </span>
                   )}
                 </li>

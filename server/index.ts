@@ -9,6 +9,7 @@ import scheduleRequestsRouter from './routes/scheduleRequests.js';
 import activityLogsRouter from './routes/activityLogs.js';
 import holidaysRouter from './routes/holidays.js';
 import { logActivity } from './utils/activityLogger.js';
+import { categorizeDashboardMetrics, type DashboardMetricUserRow } from './services/dashboardMetricsService.js';
 
 const app = express();
 app.use(cors());
@@ -757,28 +758,12 @@ app.get('/api/dashboard/metrics', authenticateToken, requireAdminOrDeveloper, as
       LEFT JOIN shifts s ON u.id = s.user_id AND s.date = ${today}
       LEFT JOIN departments d ON u.department_id = d.id
       WHERE u.role NOT IN ('Admin', 'Developer')
+      ORDER BY u."firstName" ASC, u."lastName" ASC
     `;
-    
-    const working: any[] = [];
-    const dayOff: any[] = [];
-    const onLeave: any[] = [];
-    
-    for (const row of rows) {
-      if (!row.shift || row.shift === 'free' || row.shift === 'off') {
-        dayOff.push(row);
-      } else if (row.shift === 'on-leave') {
-        onLeave.push(row);
-      } else if (row.shift !== 'N/A') {
-        working.push(row);
-      }
-    }
-    
-    res.json({
-      working: { count: working.length, users: working },
-      dayOff: { count: dayOff.length, users: dayOff },
-      onLeave: { count: onLeave.length, users: onLeave }
-    });
-  } catch (error: any) {
+
+    const metrics = categorizeDashboardMetrics(rows as DashboardMetricUserRow[]);
+    res.json(metrics);
+  } catch (error: unknown) {
     res.status(500).json({ error: 'Internal server error' });
   }
 });

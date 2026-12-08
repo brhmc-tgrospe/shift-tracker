@@ -208,7 +208,7 @@ export function AdminScheduleView() {
 
   const handleCellClick = (userId: number, dateStr: string) => {
     if (selectedShiftType) {
-      // If we are painting, we already handled it in mouseDown
+      updateCell(userId, dateStr, selectedShiftType);
       return;
     }
     setModalOpen({ userId, dateStr });
@@ -345,44 +345,49 @@ export function AdminScheduleView() {
   };
 
   return (
-    <div className="p-4 sm:p-6 lg:p-8 flex flex-col h-full max-h-screen print:p-0 print:m-0 print:h-auto print:max-h-none print:block print:overflow-visible">
-      <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4 mb-6 print:hidden">
-        <h2 className="text-xl font-bold text-gray-900 dark:text-white">Monthly Schedule</h2>
-        
-        <div className="flex items-center gap-4">
-          <div className="flex items-center gap-2 bg-white dark:bg-gray-800 rounded-lg p-1 border border-gray-200 dark:border-gray-700">
+    <div className="p-2.5 sm:p-4 md:p-6 lg:p-8 flex flex-col min-h-0 sm:h-full print:p-0 print:m-0 print:h-auto print:max-h-none print:block print:overflow-visible">
+      <div className="flex flex-col gap-3 sm:gap-4 mb-4 sm:mb-6 print:hidden">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <h2 className="text-lg sm:text-xl font-bold text-gray-900 dark:text-white">Monthly Schedule</h2>
+          
+          <div className="flex items-center gap-1 sm:gap-2 bg-white dark:bg-gray-800 rounded-lg p-1 border border-gray-200 dark:border-gray-700 shadow-xs">
             <button 
               onClick={() => setCurrentDate(subMonths(currentDate, 1))}
               className="p-1 hover:bg-gray-100 dark:hover:bg-gray-700 rounded transition-colors"
+              title="Previous Month"
             >
               <ChevronLeft className="w-5 h-5 text-gray-600 dark:text-gray-300" />
             </button>
-            <span className="text-sm font-semibold text-gray-900 dark:text-white min-w-[120px] text-center">
+            <span className="text-xs sm:text-sm font-semibold text-gray-900 dark:text-white min-w-[110px] sm:min-w-[130px] text-center">
               {format(currentDate, 'MMMM yyyy')}
             </span>
             <button 
               onClick={() => setCurrentDate(addMonths(currentDate, 1))}
               className="p-1 hover:bg-gray-100 dark:hover:bg-gray-700 rounded transition-colors"
+              title="Next Month"
             >
               <ChevronRight className="w-5 h-5 text-gray-600 dark:text-gray-300" />
             </button>
           </div>
+        </div>
 
+        {/* Action Toolbar */}
+        <div className="flex flex-wrap items-center gap-2">
           {(user?.role === 'Developer' || user?.role === 'Admin') && (
             <button
               onClick={handleAutoGenerateClick}
-              className="flex items-center gap-2 px-4 py-2 rounded-lg text-sm font-medium transition-colors bg-white hover:bg-gray-50 text-indigo-600 border border-indigo-300 dark:bg-gray-800 dark:hover:bg-gray-700 dark:text-indigo-400 dark:border-indigo-700 print:hidden"
+              className="flex items-center gap-1.5 px-3 py-1.5 sm:px-4 sm:py-2 rounded-lg text-xs sm:text-sm font-medium transition-colors bg-white hover:bg-gray-50 text-indigo-600 border border-indigo-300 dark:bg-gray-800 dark:hover:bg-gray-700 dark:text-indigo-400 dark:border-indigo-700 shadow-xs"
             >
-              <Paintbrush className="w-4 h-4" />
+              <Paintbrush className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
               Auto-Generate
             </button>
           )}
 
           <button
             onClick={handleClearSchedule}
-            className="flex items-center gap-2 px-4 py-2 rounded-lg text-sm font-medium transition-colors bg-white hover:bg-red-50 text-red-600 border border-red-300 dark:bg-gray-800 dark:hover:bg-red-900/30 dark:text-red-400 dark:border-red-800 print:hidden"
+            className="flex items-center gap-1.5 px-3 py-1.5 sm:px-4 sm:py-2 rounded-lg text-xs sm:text-sm font-medium transition-colors bg-white hover:bg-red-50 text-red-600 border border-red-300 dark:bg-gray-800 dark:hover:bg-red-900/30 dark:text-red-400 dark:border-red-800 shadow-xs"
           >
-            <Eraser className="w-4 h-4" />
+            <Eraser className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
             Clear
           </button>
 
@@ -395,67 +400,67 @@ export function AdminScheduleView() {
                 if (wasDark) document.documentElement.classList.add('dark');
               }, 150);
             }}
-            className="flex items-center gap-2 px-4 py-2 rounded-lg text-sm font-medium transition-colors bg-white hover:bg-gray-50 text-gray-700 border border-gray-300 dark:bg-gray-800 dark:hover:bg-gray-700 dark:text-gray-300 dark:border-gray-600 print:hidden"
+            className="flex items-center gap-1.5 px-3 py-1.5 sm:px-4 sm:py-2 rounded-lg text-xs sm:text-sm font-medium transition-colors bg-white hover:bg-gray-50 text-gray-700 border border-gray-300 dark:bg-gray-800 dark:hover:bg-gray-700 dark:text-gray-300 dark:border-gray-600 shadow-xs"
           >
-            <Printer className="w-4 h-4" />
+            <Printer className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
             Print
           </button>
 
           <button
             onClick={handleUndo}
             disabled={changeHistory.length === 0 || isSaving}
-            className={`flex items-center gap-2 px-4 py-2 rounded-lg text-sm font-medium transition-colors print:hidden ${
+            className={`flex items-center gap-1.5 px-3 py-1.5 sm:px-4 sm:py-2 rounded-lg text-xs sm:text-sm font-medium transition-colors shadow-xs ${
               changeHistory.length > 0 && !isSaving
                 ? 'bg-white hover:bg-orange-50 text-orange-600 border border-orange-300 dark:bg-gray-800 dark:hover:bg-orange-900/30 dark:text-orange-400 dark:border-orange-800'
                 : 'bg-gray-100 text-gray-400 border border-gray-200 dark:bg-gray-800 dark:text-gray-600 dark:border-gray-700 cursor-not-allowed'
             }`}
           >
-            <Undo className="w-4 h-4" />
+            <Undo className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
             Undo
           </button>
 
           <button
             onClick={handleCancelChanges}
             disabled={Object.keys(pendingChanges).length === 0 || isSaving}
-            className={`flex items-center gap-2 px-4 py-2 rounded-lg text-sm font-medium transition-colors print:hidden ${
+            className={`flex items-center gap-1.5 px-3 py-1.5 sm:px-4 sm:py-2 rounded-lg text-xs sm:text-sm font-medium transition-colors shadow-xs ${
               Object.keys(pendingChanges).length > 0 && !isSaving
                 ? 'bg-white hover:bg-red-50 text-red-600 border border-red-300 dark:bg-gray-800 dark:hover:bg-red-900/30 dark:text-red-400 dark:border-red-800'
                 : 'bg-gray-100 text-gray-400 border border-gray-200 dark:bg-gray-800 dark:text-gray-600 dark:border-gray-700 cursor-not-allowed'
             }`}
           >
-            <XCircle className="w-4 h-4" />
+            <XCircle className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
             Cancel
           </button>
 
           <button
             onClick={handleSave}
             disabled={Object.keys(pendingChanges).length === 0 || isSaving}
-            className={`flex items-center gap-2 px-4 py-2 rounded-lg text-sm font-medium transition-colors print:hidden ${
+            className={`flex items-center gap-1.5 px-3 py-1.5 sm:px-4 sm:py-2 rounded-lg text-xs sm:text-sm font-medium transition-colors shadow-xs sm:ml-auto ${
               Object.keys(pendingChanges).length > 0 && !isSaving
-                ? 'bg-indigo-600 hover:bg-indigo-700 text-white' 
+                ? 'bg-indigo-600 hover:bg-indigo-700 text-white font-semibold' 
                 : 'bg-gray-200 dark:bg-gray-700 text-gray-500 dark:text-gray-400 cursor-not-allowed'
             }`}
           >
-            {isSaving ? <Loader2 className="w-4 h-4 animate-spin" /> : <Save className="w-4 h-4" />}
+            {isSaving ? <Loader2 className="w-3.5 h-3.5 sm:w-4 sm:h-4 animate-spin" /> : <Save className="w-3.5 h-3.5 sm:w-4 sm:h-4" />}
             {isSaving 
               ? 'Saving...' 
               : Object.keys(pendingChanges).length > 0 
-                ? `Save Changes (Autosaving in ${autosaveTimer}s)` 
+                ? `Save Changes (${autosaveTimer}s)` 
                 : 'Save Changes'
             }
           </button>
         </div>
       </div>
 
-      <div className="mb-4 flex flex-col gap-2.5 bg-white dark:bg-gray-800 p-3 rounded-lg border border-gray-200 dark:border-gray-700 print:hidden">
+      <div className="mb-4 flex flex-col gap-2.5 bg-white dark:bg-gray-800 p-2.5 sm:p-3 rounded-lg border border-gray-200 dark:border-gray-700 print:hidden shadow-xs">
         {/* Paint Mode Controls */}
-        <div className="flex flex-wrap gap-2 items-center">
-          <span className="text-sm font-medium text-gray-700 dark:text-gray-300 flex items-center gap-2 mr-2">
-            <Paintbrush className="w-4 h-4" /> Paint Mode:
+        <div className="flex flex-wrap gap-1.5 sm:gap-2 items-center">
+          <span className="text-xs sm:text-sm font-medium text-gray-700 dark:text-gray-300 flex items-center gap-1.5 mr-1">
+            <Paintbrush className="w-3.5 h-3.5 sm:w-4 sm:h-4" /> Paint Mode:
           </span>
           <button
             onClick={() => setSelectedShiftType(null)}
-            className={`px-3 py-1.5 rounded text-sm font-medium transition-colors ${
+            className={`px-2.5 py-1 sm:px-3 sm:py-1.5 rounded text-xs sm:text-sm font-medium transition-colors ${
               selectedShiftType === null 
                 ? 'bg-indigo-100 text-indigo-700 ring-2 ring-indigo-500 dark:bg-indigo-900/50 dark:text-indigo-300' 
                 : 'bg-gray-100 text-gray-600 hover:bg-gray-200 dark:bg-gray-700 dark:text-gray-300 dark:hover:bg-gray-600'
@@ -467,7 +472,7 @@ export function AdminScheduleView() {
             <button
               key={st.type}
               onClick={() => setSelectedShiftType(st.type)}
-              className={`px-3 py-1.5 rounded text-sm font-medium transition-colors ${st.colorClass} ${
+              className={`px-2.5 py-1 sm:px-3 sm:py-1.5 rounded text-xs sm:text-sm font-medium transition-colors ${st.colorClass} ${
                 selectedShiftType === st.type ? 'ring-2 ring-offset-2 ring-indigo-500 dark:ring-offset-gray-800' : 'opacity-70 hover:opacity-100'
               }`}
             >
@@ -477,24 +482,24 @@ export function AdminScheduleView() {
         </div>
         
         {/* Filters Row: Department, Gender, and Employee Search */}
-        <div className="flex flex-wrap items-center gap-3 pt-2.5 border-t border-gray-100 dark:border-gray-700/60">
-          <div className="flex items-center gap-2">
-            <label className="text-sm font-medium text-gray-700 dark:text-gray-300">Department:</label>
+        <div className="flex flex-col sm:flex-row flex-wrap items-stretch sm:items-center gap-2 sm:gap-3 pt-2.5 border-t border-gray-100 dark:border-gray-700/60">
+          <div className="flex items-center gap-2 min-w-0 flex-1 sm:flex-initial">
+            <label className="text-xs sm:text-sm font-medium text-gray-700 dark:text-gray-300 flex-shrink-0">Department:</label>
             <select 
               value={departmentFilter}
               onChange={(e) => setDepartmentFilter(e.target.value)}
-              className="bg-gray-50 border border-gray-300 text-gray-900 text-sm rounded-lg focus:ring-indigo-500 focus:border-indigo-500 p-1.5 dark:bg-gray-700 dark:border-gray-600 dark:placeholder-gray-400 dark:text-white"
+              className="flex-1 sm:flex-initial min-w-0 max-w-full bg-gray-50 border border-gray-300 text-gray-900 text-xs sm:text-sm rounded-lg focus:ring-indigo-500 focus:border-indigo-500 p-1.5 dark:bg-gray-700 dark:border-gray-600 dark:placeholder-gray-400 dark:text-white truncate"
             >
               {departments.map(d => <option key={d} value={d}>{d}</option>)}
             </select>
           </div>
 
-          <div className="flex items-center gap-2">
-            <label className="text-sm font-medium text-gray-700 dark:text-gray-300">Gender:</label>
+          <div className="flex items-center gap-2 min-w-0 flex-1 sm:flex-initial">
+            <label className="text-xs sm:text-sm font-medium text-gray-700 dark:text-gray-300 flex-shrink-0">Gender:</label>
             <select 
               value={genderFilter}
               onChange={(e) => setGenderFilter(e.target.value)}
-              className="bg-gray-50 border border-gray-300 text-gray-900 text-sm rounded-lg focus:ring-indigo-500 focus:border-indigo-500 p-1.5 dark:bg-gray-700 dark:border-gray-600 dark:placeholder-gray-400 dark:text-white"
+              className="flex-1 sm:flex-initial min-w-0 bg-gray-50 border border-gray-300 text-gray-900 text-xs sm:text-sm rounded-lg focus:ring-indigo-500 focus:border-indigo-500 p-1.5 dark:bg-gray-700 dark:border-gray-600 dark:placeholder-gray-400 dark:text-white"
             >
               <option value="All">All Genders</option>
               <option value="Female">Female</option>
@@ -502,16 +507,16 @@ export function AdminScheduleView() {
             </select>
           </div>
 
-          <div className="relative flex items-center min-w-[200px] sm:min-w-[240px]">
+          <div className="relative flex items-center w-full sm:w-auto sm:min-w-[200px] flex-1">
             <div className="absolute inset-y-0 left-0 pl-2.5 flex items-center pointer-events-none">
-              <Search className="w-4 h-4 text-gray-400" />
+              <Search className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-gray-400" />
             </div>
             <input
               type="text"
               placeholder="Search employee..."
               value={employeeSearch}
               onChange={(e) => setEmployeeSearch(e.target.value)}
-              className="w-full pl-8 pr-7 py-1.5 text-sm bg-gray-50 border border-gray-300 text-gray-900 rounded-lg focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 outline-none dark:bg-gray-700 dark:border-gray-600 dark:placeholder-gray-400 dark:text-white transition-all"
+              className="w-full pl-8 pr-7 py-1.5 text-xs sm:text-sm bg-gray-50 border border-gray-300 text-gray-900 rounded-lg focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 outline-none dark:bg-gray-700 dark:border-gray-600 dark:placeholder-gray-400 dark:text-white transition-all"
               aria-label="Search employee by name or username"
             />
             {employeeSearch && (
@@ -610,6 +615,31 @@ export function AdminScheduleView() {
         year={currentDate.getFullYear()}
         month={currentDate.getMonth()}
       />
+
+      {/* Floating Save Banner for Mobile */}
+      {Object.keys(pendingChanges).length > 0 && (
+        <div className="sm:hidden fixed bottom-4 left-3 right-3 z-40 bg-indigo-600 text-white p-3 rounded-xl shadow-2xl flex items-center justify-between gap-2 border border-indigo-500 animate-in fade-in slide-in-from-bottom duration-200">
+          <div className="text-xs font-semibold truncate">
+            {Object.keys(pendingChanges).length} unsaved {Object.keys(pendingChanges).length === 1 ? 'change' : 'changes'} ({autosaveTimer}s)
+          </div>
+          <div className="flex items-center gap-2 flex-shrink-0">
+            <button
+              onClick={handleCancelChanges}
+              className="px-2.5 py-1 text-xs bg-indigo-700 hover:bg-indigo-800 rounded-lg text-indigo-100 font-medium"
+            >
+              Cancel
+            </button>
+            <button
+              onClick={handleSave}
+              disabled={isSaving}
+              className="px-3 py-1 text-xs bg-white text-indigo-700 font-bold rounded-lg shadow-xs hover:bg-indigo-50 flex items-center gap-1 active:scale-95 transition-transform"
+            >
+              {isSaving ? <Loader2 className="w-3 h-3 animate-spin" /> : <Save className="w-3 h-3" />}
+              Save
+            </button>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

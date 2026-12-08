@@ -88,8 +88,8 @@ export function AdminLayout() {
                 <Menu className="w-6 h-6" />
               </button>
               <div className="flex-1" />
-              <div className="flex items-center gap-4">
-                <button onClick={toggleDarkMode} className="p-2 rounded-full bg-gray-100 dark:bg-gray-700 text-gray-600 dark:text-gray-300 transition-colors">
+              <div className="flex items-center gap-2 sm:gap-4">
+                <button onClick={toggleDarkMode} className="p-2 rounded-full bg-gray-100 dark:bg-gray-700 text-gray-600 dark:text-gray-300 transition-colors" title="Toggle theme">
                   {isDarkMode ? <Sun className="w-5 h-5" /> : <Moon className="w-5 h-5" />}
                 </button>
                 <NotificationBell />

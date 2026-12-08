@@ -108,40 +108,50 @@ export function UserScheduleOverviewModal({ onClose }: UserScheduleOverviewModal
         animate={{ opacity: 1, y: 0, scale: 1 }}
         exit={{ opacity: 0, y: 20, scale: 0.95 }}
         transition={{ type: "spring", duration: 0.5, bounce: 0.3 }}
-        className="relative w-full max-w-7xl h-[90vh] bg-white dark:bg-gray-800 rounded-2xl shadow-2xl flex flex-col overflow-hidden"
+        className="relative w-full max-w-7xl h-[95vh] sm:h-[90vh] bg-white dark:bg-gray-800 rounded-2xl shadow-2xl flex flex-col overflow-hidden"
       >
-        <div className="flex flex-col lg:flex-row items-start lg:items-center justify-between p-4 sm:p-6 border-b border-gray-100 dark:border-gray-700 gap-4">
-          <div className="flex items-center gap-4">
-            <h3 className="text-xl font-bold text-gray-900 dark:text-white">All Schedules</h3>
+        <div className="flex flex-col lg:flex-row items-start lg:items-center justify-between p-3 sm:p-6 border-b border-gray-100 dark:border-gray-700 gap-3 sm:gap-4">
+          <div className="flex items-center justify-between w-full lg:w-auto gap-3">
+            <h3 className="text-lg sm:text-xl font-bold text-gray-900 dark:text-white">All Schedules</h3>
             
-            <div className="flex items-center gap-2 bg-gray-50 dark:bg-gray-900/50 rounded-lg p-1 border border-gray-200 dark:border-gray-700">
+            <div className="flex items-center gap-1 sm:gap-2 bg-gray-50 dark:bg-gray-900/50 rounded-lg p-1 border border-gray-200 dark:border-gray-700">
               <button 
                 onClick={() => setCurrentDate(subMonths(currentDate, 1))}
                 className="p-1 hover:bg-gray-200 dark:hover:bg-gray-700 rounded transition-colors"
+                title="Previous Month"
               >
                 <ChevronLeft className="w-5 h-5 text-gray-600 dark:text-gray-300" />
               </button>
-              <span className="text-sm font-semibold text-gray-900 dark:text-white min-w-[120px] text-center">
+              <span className="text-xs sm:text-sm font-semibold text-gray-900 dark:text-white min-w-[100px] sm:min-w-[120px] text-center">
                 {format(currentDate, 'MMMM yyyy')}
               </span>
               <button 
                 onClick={() => setCurrentDate(addMonths(currentDate, 1))}
                 className="p-1 hover:bg-gray-200 dark:hover:bg-gray-700 rounded transition-colors"
+                title="Next Month"
               >
                 <ChevronRight className="w-5 h-5 text-gray-600 dark:text-gray-300" />
               </button>
             </div>
+
+            <button 
+              onClick={onClose}
+              className="lg:hidden p-1.5 text-gray-400 hover:text-gray-600 dark:hover:text-gray-300 rounded-full hover:bg-gray-100 dark:hover:bg-gray-700 transition-colors"
+              title="Close"
+            >
+              <X className="w-5 h-5" />
+            </button>
           </div>
           
-          <div className="flex flex-wrap sm:flex-nowrap items-center gap-3 w-full lg:w-auto">
-            <div className="relative flex-grow sm:w-60">
+          <div className="flex flex-wrap sm:flex-nowrap items-center gap-2 sm:gap-3 w-full lg:w-auto">
+            <div className="relative flex-grow sm:w-60 min-w-0">
               <Search className="w-4 h-4 text-gray-400 dark:text-gray-500 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
               <input
                 type="text"
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
                 placeholder="Search employee name..."
-                className="bg-gray-50 border border-gray-300 text-gray-900 text-sm rounded-lg focus:ring-indigo-500 focus:border-indigo-500 pl-9 pr-8 py-2 dark:bg-gray-700 dark:border-gray-600 dark:placeholder-gray-400 dark:text-white w-full transition-colors"
+                className="bg-gray-50 border border-gray-300 text-gray-900 text-xs sm:text-sm rounded-lg focus:ring-indigo-500 focus:border-indigo-500 pl-8 sm:pl-9 pr-7 sm:pr-8 py-1.5 sm:py-2 dark:bg-gray-700 dark:border-gray-600 dark:placeholder-gray-400 dark:text-white w-full transition-colors"
               />
               {searchQuery && (
                 <button
@@ -150,26 +160,26 @@ export function UserScheduleOverviewModal({ onClose }: UserScheduleOverviewModal
                   className="absolute right-2.5 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-600 dark:hover:text-gray-200 transition-colors"
                   title="Clear search"
                 >
-                  <X className="w-4 h-4" />
+                  <X className="w-3.5 h-3.5" />
                 </button>
               )}
             </div>
-            <div className="flex items-center gap-2 flex-grow sm:flex-grow-0">
-              <label className="text-sm font-medium text-gray-700 dark:text-gray-300 hidden xl:block">Department:</label>
+            <div className="flex items-center gap-1.5 flex-grow sm:flex-grow-0 min-w-0">
+              <label className="text-xs sm:text-sm font-medium text-gray-700 dark:text-gray-300 hidden xl:block">Department:</label>
               <select 
                 value={departmentFilter}
                 onChange={(e) => setDepartmentFilter(e.target.value)}
-                className="bg-gray-50 border border-gray-300 text-gray-900 text-sm rounded-lg focus:ring-indigo-500 focus:border-indigo-500 p-2 dark:bg-gray-700 dark:border-gray-600 dark:placeholder-gray-400 dark:text-white w-full sm:w-auto"
+                className="bg-gray-50 border border-gray-300 text-gray-900 text-xs sm:text-sm rounded-lg focus:ring-indigo-500 focus:border-indigo-500 p-1.5 sm:p-2 dark:bg-gray-700 dark:border-gray-600 dark:placeholder-gray-400 dark:text-white w-full sm:w-auto truncate max-w-full"
               >
                 {departments.map(d => <option key={d} value={d}>{d}</option>)}
               </select>
             </div>
-            <div className="flex items-center gap-2 flex-grow sm:flex-grow-0">
-              <label className="text-sm font-medium text-gray-700 dark:text-gray-300 hidden xl:block">Gender:</label>
+            <div className="flex items-center gap-1.5 flex-grow sm:flex-grow-0 min-w-0">
+              <label className="text-xs sm:text-sm font-medium text-gray-700 dark:text-gray-300 hidden xl:block">Gender:</label>
               <select 
                 value={genderFilter}
                 onChange={(e) => setGenderFilter(e.target.value)}
-                className="bg-gray-50 border border-gray-300 text-gray-900 text-sm rounded-lg focus:ring-indigo-500 focus:border-indigo-500 p-2 dark:bg-gray-700 dark:border-gray-600 dark:placeholder-gray-400 dark:text-white w-full sm:w-auto"
+                className="bg-gray-50 border border-gray-300 text-gray-900 text-xs sm:text-sm rounded-lg focus:ring-indigo-500 focus:border-indigo-500 p-1.5 sm:p-2 dark:bg-gray-700 dark:border-gray-600 dark:placeholder-gray-400 dark:text-white w-full sm:w-auto"
               >
                 <option value="All">All Genders</option>
                 <option value="Female">Female</option>
@@ -178,7 +188,7 @@ export function UserScheduleOverviewModal({ onClose }: UserScheduleOverviewModal
             </div>
             <button 
               onClick={onClose}
-              className="p-2 text-gray-400 hover:text-gray-600 dark:hover:text-gray-300 rounded-full hover:bg-gray-100 dark:hover:bg-gray-700 transition-colors flex-shrink-0"
+              className="hidden lg:block p-2 text-gray-400 hover:text-gray-600 dark:hover:text-gray-300 rounded-full hover:bg-gray-100 dark:hover:bg-gray-700 transition-colors flex-shrink-0"
               title="Close"
             >
               <X className="w-6 h-6" />
@@ -186,7 +196,7 @@ export function UserScheduleOverviewModal({ onClose }: UserScheduleOverviewModal
           </div>
         </div>
         
-        <div className="flex-grow p-4 sm:p-6 overflow-hidden flex flex-col relative">
+        <div className="flex-grow p-2.5 sm:p-6 overflow-hidden flex flex-col relative">
           {error && (
             <div className="mb-4 p-4 text-sm text-red-700 bg-red-100 rounded-lg dark:bg-red-900/30 dark:text-red-400">
               {error}
