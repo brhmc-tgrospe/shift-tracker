@@ -4,7 +4,7 @@
 
 @media print {
   @page {
-    size: 8.5in 13in landscape;
+    size: 13in 8.5in;
     margin: 0.3in 0.25in;
   }
   
@@ -46,6 +46,15 @@
   tr, .signatories-container {
     page-break-inside: avoid !important;
     break-inside: avoid !important;
+  }
+
+  thead {
+    display: table-header-group;
+  }
+
+  .print-dept-header {
+    page-break-after: avoid !important;
+    break-after: avoid !important;
   }
 }
 
