@@ -84,7 +84,7 @@ export function ScheduleGrid({
 
         <div className="hidden print:block text-center mb-6">
           <h1 className="text-xl font-bold uppercase">
-            IMISS-IT SCHEDULE {format(currentDate, 'MMMM yyyy')}
+            IMISS SCHEDULE {format(currentDate, 'MMMM yyyy')}
           </h1>
         </div>
 
@@ -185,10 +185,10 @@ export function ScheduleGrid({
                       </div>
                       <div
                         className={`text-xs sm:text-sm print:text-xs font-semibold ${isHoliday
-                            ? 'text-amber-600 dark:text-amber-400'
-                            : isWeekend
-                              ? 'text-red-500'
-                              : ''
+                          ? 'text-amber-600 dark:text-amber-400'
+                          : isWeekend
+                            ? 'text-red-500'
+                            : ''
                           }`}
                       >
                         {format(day, 'd')}
@@ -284,8 +284,8 @@ export function ScheduleGrid({
                                 <span className="truncate text-xs sm:text-sm print:block print:whitespace-normal print:overflow-visible print:text-clip print:break-words print:text-[11px] print:leading-tight">{u.firstName} {u.lastName}</span>
                                 {u.gender && (
                                   <span className={`text-[9px] sm:text-[10px] px-1 py-0.2 rounded font-semibold flex-shrink-0 print:hidden ${u.gender === 'Female'
-                                      ? 'bg-pink-100 text-pink-700 dark:bg-pink-900/40 dark:text-pink-300'
-                                      : 'bg-blue-100 text-blue-700 dark:bg-blue-900/40 dark:text-blue-300'
+                                    ? 'bg-pink-100 text-pink-700 dark:bg-pink-900/40 dark:text-pink-300'
+                                    : 'bg-blue-100 text-blue-700 dark:bg-blue-900/40 dark:text-blue-300'
                                     }`}>
                                     {u.gender === 'Female' ? 'F' : 'M'}
                                   </span>
@@ -452,7 +452,7 @@ export function ScheduleGrid({
                         return (
                           <td key={dateStr} className={`border-b border-gray-200 dark:border-gray-700 text-center p-0.5 sm:p-1`}>
                             <div className={`w-full h-6 flex items-center justify-center rounded text-xs font-bold ${isOk ? 'bg-emerald-100 dark:bg-emerald-900/40 text-emerald-700 dark:text-emerald-300' :
-                                'bg-red-100 dark:bg-red-900/40 text-red-700 dark:text-red-300'
+                              'bg-red-100 dark:bg-red-900/40 text-red-700 dark:text-red-300'
                               }`}>
                               {count}
                             </div>
@@ -477,8 +477,8 @@ export function ScheduleGrid({
                         return (
                           <td key={dateStr} className={`border-b border-gray-200 dark:border-gray-700 text-center p-0.5 sm:p-1`}>
                             <div className={`w-full h-6 flex items-center justify-center rounded text-xs font-bold ${count === 0 ? 'text-gray-300 dark:text-gray-600' :
-                                isOk ? 'bg-emerald-100 dark:bg-emerald-900/40 text-emerald-700 dark:text-emerald-300' :
-                                  'bg-red-100 dark:bg-red-900/40 text-red-700 dark:text-red-300'
+                              isOk ? 'bg-emerald-100 dark:bg-emerald-900/40 text-emerald-700 dark:text-emerald-300' :
+                                'bg-red-100 dark:bg-red-900/40 text-red-700 dark:text-red-300'
                               }`}>
                               {count}
                             </div>
@@ -502,7 +502,7 @@ export function ScheduleGrid({
                         return (
                           <td key={dateStr} className={`border-b border-gray-200 dark:border-gray-700 text-center p-0.5 sm:p-1`}>
                             <div className={`w-full h-6 flex items-center justify-center rounded text-xs font-bold ${count === 0 ? 'text-gray-300 dark:text-gray-600' :
-                                'bg-rose-100 dark:bg-rose-900/40 text-rose-700 dark:text-rose-300'
+                              'bg-rose-100 dark:bg-rose-900/40 text-rose-700 dark:text-rose-300'
                               }`}>
                               {count}
                             </div>
@@ -554,7 +554,7 @@ export function ScheduleGrid({
               <div className="h-14 print:h-12" />
               <div className="border-t border-black min-w-[250px] print:min-w-[200px] pt-1 inline-block">
                 <div className="font-bold">VLADIMIR M . PIANDO, MIS</div>
-                <div>CMT III, Head, IMISS-IT Office</div>
+                <div>CMT III, Head, IMISS Office</div>
               </div>
             </div>
             <div>
