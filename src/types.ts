@@ -1,4 +1,32 @@
 export type ShiftType = 'free' | '8h' | '12h-m' | '12h-e' | 'off' | 'holiday' | 'on-leave' | 'N/A' | 'absent';
+export type AttendanceStatus = 'late' | 'absent' | null;
+
+export const LATE_DISPLAY_CONFIG = {
+  label: 'Late',
+  colorClass: 'bg-red-600 dark:bg-red-600 hover:bg-red-700 dark:hover:bg-red-700 text-white border-red-700 dark:border-red-500',
+} as const;
+
+export const isDayAbsent = (
+  data?: { shift?: string | null; attendance_status?: string | null } | null
+): boolean => {
+  if (!data) return false;
+  return data.attendance_status === 'absent' || data.shift === 'absent';
+};
+
+export const isDayLate = (
+  data?: { shift?: string | null; attendance_status?: string | null; late_minutes?: number | null } | null
+): boolean => {
+  if (!data || isDayAbsent(data)) return false;
+  return data.attendance_status === 'late' || (Number(data.late_minutes) || 0) > 0;
+};
+
+export const isWorkingShift = (shift?: string | null): shift is '8h' | '12h-m' | '12h-e' => {
+  return shift === '8h' || shift === '12h-m' || shift === '12h-e';
+};
+
+export const getMaxShiftMinutes = (shift?: string | null): number => {
+  return shift === '12h-m' || shift === '12h-e' ? 720 : 480;
+};
 
 export interface Department {
   id: number;
@@ -50,6 +78,8 @@ export interface DayData {
   hours: number;
   notes?: string;
   public_notes?: string;
+  attendance_status?: AttendanceStatus;
+  late_minutes?: number;
 }
 
 export type RequestAdminStatus = 'pending' | 'accepted' | 'denied' | 'partially_accepted';

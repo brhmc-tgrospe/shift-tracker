@@ -89,11 +89,19 @@ export function getShiftBadgeClass(shiftKey: string | undefined | null): string 
   if (clean === 'on-leave') {
     return 'bg-purple-100 text-purple-800 dark:bg-purple-900/40 dark:text-purple-200 border border-purple-200 dark:border-purple-800';
   }
+  if (clean.startsWith('late')) {
+    return 'bg-red-600 text-white border border-red-700';
+  }
+  if (clean === 'absent') {
+    return 'bg-gray-200 text-gray-800 dark:bg-gray-700 dark:text-gray-200 border border-gray-300 dark:border-gray-600';
+  }
   return 'bg-gray-100 text-gray-800 dark:bg-gray-700 dark:text-gray-200 border border-gray-200 dark:border-gray-600';
 }
 
 function getActionBadgeClass(action: string): string {
   switch (action) {
+    case 'ATTENDANCE_UPDATED':
+      return 'bg-red-100 text-red-800 dark:bg-red-900/40 dark:text-red-200 border border-red-200 dark:border-red-800';
     case 'SHIFT_UPDATED':
       return 'bg-blue-100 text-blue-800 dark:bg-blue-900/40 dark:text-blue-200 border border-blue-200 dark:border-blue-800';
     case 'BULK_SHIFT_UPDATE':
@@ -199,10 +207,23 @@ function ActivityLogDetailsCell({ log }: { log: ActivityLog }) {
       hours: d.hours
     }));
   } else if (details.date && (details.oldShift !== undefined || details.newShift !== undefined)) {
+    const formatSide = (shift: any, attStatus: any, mins: any) => {
+      const normalized = String(attStatus || '').trim().toLowerCase();
+      if (normalized === 'absent' || String(shift || '').trim().toLowerCase() === 'absent') return 'Absent';
+      if (normalized === 'late' || (Number(mins) || 0) > 0) {
+        const m = Number(mins) || 0;
+        return m > 0 ? `Late (${m}m)` : 'Late';
+      }
+      return shift;
+    };
     updates = [{
       date: details.date,
-      oldShift: details.oldShift,
-      newShift: details.newShift,
+      oldShift: log.action === 'ATTENDANCE_UPDATED'
+        ? formatSide(details.oldShift, details.oldAttendanceStatus, details.oldLateMinutes)
+        : details.oldShift,
+      newShift: log.action === 'ATTENDANCE_UPDATED'
+        ? formatSide(details.newShift, details.newAttendanceStatus, details.lateMinutes)
+        : details.newShift,
       hours: details.hours
     }];
   }
@@ -505,6 +526,7 @@ export function ActivityLogsView() {
               className="appearance-none block w-full pl-3 pr-10 py-2 border border-gray-300 dark:border-gray-600 rounded-lg bg-gray-50 dark:bg-gray-900 focus:ring-2 focus:ring-indigo-500 outline-none text-sm dark:text-white transition-colors cursor-pointer"
             >
               <option value="">All Actions</option>
+              <option value="ATTENDANCE_UPDATED">ATTENDANCE_UPDATED</option>
               <option value="SHIFT_UPDATED">SHIFT_UPDATED</option>
               <option value="BULK_SHIFT_UPDATE">BULK_SHIFT_UPDATE</option>
               <option value="DUPLICATE_SHIFT_UPDATE">DUPLICATE_SHIFT_UPDATE</option>

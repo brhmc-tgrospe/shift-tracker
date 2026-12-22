@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useRef } from 'react';
-import { SHIFTS, ScheduleRequest, DayData, formatShiftLabel } from '../types';
+import { SHIFTS, ScheduleRequest, DayData, formatShiftLabel, isDayLate, isDayAbsent } from '../types';
 import { X, ArrowRightLeft, Search, ChevronDown } from 'lucide-react';
 import toast from 'react-hot-toast';
 import { useAuth, User } from '../context/AuthContext';
@@ -146,8 +146,16 @@ export function SwapScheduleModal({ onClose, onSuccess, dayDataMap, editRequest 
       return;
     }
 
-    if (myDates.some(d => d.shift === 'absent' || d.shift === 'N/A') || targetDates.some(d => d.shift === 'absent' || d.shift === 'N/A')) {
-      toast.error('You cannot swap Absent or N/A shifts.');
+    const hasBlockedMyDate = myDates.some(d => {
+      const entry = dayDataMap[d.date];
+      return d.shift === 'absent' || d.shift === 'N/A' || isDayLate(entry) || isDayAbsent(entry);
+    });
+    const hasBlockedTargetDate = targetDates.some(d => {
+      const entry = targetDayDataMap[d.date];
+      return d.shift === 'absent' || d.shift === 'N/A' || isDayLate(entry) || isDayAbsent(entry);
+    });
+    if (hasBlockedMyDate || hasBlockedTargetDate) {
+      toast.error('You cannot swap Late, Absent, or N/A shifts.');
       return;
     }
 

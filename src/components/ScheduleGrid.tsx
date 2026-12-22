@@ -2,8 +2,8 @@ import React, { useState, useMemo, useRef } from 'react';
 import { format, getDaysInMonth, startOfMonth, addDays } from 'date-fns';
 import { Copy, AlertCircle, Loader2, ArrowLeftRight } from 'lucide-react';
 import { useAuth, User } from '../context/AuthContext';
-import { SHIFTS } from '../types';
-import { getMonthlyHolidayDates, calculateRenderedHours, toggleHolidayDate } from '../utils/hours';
+import { SHIFTS, LATE_DISPLAY_CONFIG, isDayLate, isDayAbsent, formatShiftLabel } from '../types';
+import { getMonthlyHolidayDates, calculateRenderedHours, toggleHolidayDate, formatHours } from '../utils/hours';
 
 const AVAILABLE_SHIFTS = Object.values(SHIFTS);
 
@@ -21,6 +21,8 @@ interface ScheduleGridProps {
   onCellMouseEnter?: (userId: number, dateStr: string) => void;
   onDuplicate?: (userId: number) => void;
   enableLegendFilter?: boolean;
+  showAttendanceOverlay?: boolean;
+  hideCoverageSummary?: boolean;
 }
 
 export function ScheduleGrid({
@@ -36,11 +38,13 @@ export function ScheduleGrid({
   onCellMouseDown,
   onCellMouseEnter,
   onDuplicate,
-  enableLegendFilter = false
+  enableLegendFilter = false,
+  showAttendanceOverlay = false,
+  hideCoverageSummary = false
 }: ScheduleGridProps) {
   const { user } = useAuth();
   const isAdminOrDev = user?.role === 'Admin' || user?.role === 'Developer';
-  
+
   const [activeShiftTypes, setActiveShiftTypes] = useState<Set<string>>(
     new Set(AVAILABLE_SHIFTS.map(s => s.type))
   );
@@ -52,8 +56,8 @@ export function ScheduleGrid({
   const days = Array.from({ length: daysInMonth }, (_, i) => addDays(monthStart, i));
 
   const today = new Date();
-  const isCurrentMonthViewing = 
-    currentDate.getFullYear() === today.getFullYear() && 
+  const isCurrentMonthViewing =
+    currentDate.getFullYear() === today.getFullYear() &&
     currentDate.getMonth() === today.getMonth();
 
   const scrollToToday = () => {
@@ -80,7 +84,7 @@ export function ScheduleGrid({
 
         <div className="hidden print:block text-center mb-6">
           <h1 className="text-xl font-bold uppercase">
-            IHOMP-IT SCHEDULE {format(currentDate, 'MMMM yyyy')}
+            IMISS-IT SCHEDULE {format(currentDate, 'MMMM yyyy')}
           </h1>
         </div>
 
@@ -123,7 +127,7 @@ export function ScheduleGrid({
           </div>
         </div>
 
-        <div 
+        <div
           ref={tableContainerRef}
           className="overflow-auto flex-1 min-h-[360px] sm:min-h-0 print:overflow-visible print:max-h-none print:block print:h-auto overscroll-x-contain"
           style={{ WebkitOverflowScrolling: 'touch' }}
@@ -142,23 +146,24 @@ export function ScheduleGrid({
                   const isWeekend = format(day, 'EEE') === 'Sun' || format(day, 'EEE') === 'Sat';
                   const isHoliday = holidayDates.has(dateStr);
 
+                  const canToggleHoliday = !readOnly && isAdminOrDev && !showAttendanceOverlay;
+
                   return (
                     <th
                       key={day.toISOString()}
-                      className={`px-1 sm:px-2 py-1.5 sm:py-2 print:px-0 print:py-1 text-center font-medium text-gray-500 dark:text-gray-400 border-b border-gray-200 dark:border-gray-700 min-w-[42px] sm:min-w-[46px] md:min-w-[50px] print:min-w-[22px] print:border-none print:bg-transparent ${
-                        isWeekend ? 'bg-gray-100 dark:bg-gray-800/90 print:bg-transparent' : ''
-                      } ${!readOnly && isAdminOrDev ? 'cursor-pointer hover:bg-amber-50 dark:hover:bg-amber-900/20 transition-colors' : ''}`}
+                      className={`px-1 sm:px-2 py-1.5 sm:py-2 print:px-0 print:py-1 text-center font-medium text-gray-500 dark:text-gray-400 border-b border-gray-200 dark:border-gray-700 min-w-[42px] sm:min-w-[46px] md:min-w-[50px] print:min-w-[22px] print:border-none print:bg-transparent ${isWeekend ? 'bg-gray-100 dark:bg-gray-800/90 print:bg-transparent' : ''
+                        } ${canToggleHoliday ? 'cursor-pointer hover:bg-amber-50 dark:hover:bg-amber-900/20 transition-colors' : ''}`}
                       title={
-                        !readOnly && isAdminOrDev
+                        canToggleHoliday
                           ? isHoliday
                             ? 'Holiday: Click to remove holiday'
                             : 'Click to mark as holiday'
                           : isHoliday
-                          ? 'Philippine Holiday'
-                          : undefined
+                            ? 'Philippine Holiday'
+                            : undefined
                       }
                       onClick={() => {
-                        if (!readOnly && isAdminOrDev) {
+                        if (canToggleHoliday) {
                           toggleHolidayDate(
                             currentDate.getFullYear(),
                             currentDate.getMonth(),
@@ -179,13 +184,12 @@ export function ScheduleGrid({
                         )}
                       </div>
                       <div
-                        className={`text-xs sm:text-sm print:text-xs font-semibold ${
-                          isHoliday
+                        className={`text-xs sm:text-sm print:text-xs font-semibold ${isHoliday
                             ? 'text-amber-600 dark:text-amber-400'
                             : isWeekend
-                            ? 'text-red-500'
-                            : ''
-                        }`}
+                              ? 'text-red-500'
+                              : ''
+                          }`}
                       >
                         {format(day, 'd')}
                       </div>
@@ -243,6 +247,7 @@ export function ScheduleGrid({
                   </tr>
                   {deptUsers.map(u => {
                     let totalHours = 0;
+                    let scheduledHours = 0;
                     days.forEach(day => {
                       const dateStr = format(day, 'yyyy-MM-dd');
                       const key = `${u.id}-${dateStr}`;
@@ -250,15 +255,25 @@ export function ScheduleGrid({
                       const isHoliday = holidayDates.has(dateStr);
                       if (activeData) {
                         const shiftType = AVAILABLE_SHIFTS.find(s => s.type === activeData.shift) || SHIFTS['on-leave'];
-                        if (shiftType && shiftType.type !== 'free') {
-                          totalHours += calculateRenderedHours(activeData.shift, dateStr, isHoliday, activeData.hours);
+                        const baseShiftKey = shiftType && shiftType.type !== 'free' ? activeData.shift : 'free';
+                        const attendanceOpts = showAttendanceOverlay
+                          ? { attendanceStatus: activeData.attendance_status, lateMinutes: activeData.late_minutes }
+                          : undefined;
+                        if (showAttendanceOverlay) {
+                          const scheduledShiftKey = activeData.shift === 'absent' ? 'free' : baseShiftKey;
+                          scheduledHours += calculateRenderedHours(scheduledShiftKey, dateStr, isHoliday);
+                          totalHours += calculateRenderedHours(baseShiftKey, dateStr, isHoliday, activeData.hours, attendanceOpts);
                         } else {
-                          totalHours += calculateRenderedHours('free', dateStr, isHoliday, activeData.hours);
+                          totalHours += calculateRenderedHours(baseShiftKey, dateStr, isHoliday, activeData.hours);
                         }
                       } else {
-                        totalHours += calculateRenderedHours(undefined, dateStr, isHoliday);
+                        const baseH = calculateRenderedHours(undefined, dateStr, isHoliday);
+                        totalHours += baseH;
+                        scheduledHours += baseH;
                       }
                     });
+                    const hasAttendanceDeduction = showAttendanceOverlay && Math.abs(totalHours - scheduledHours) > 1e-6;
+                    const isExactTarget = Math.abs(totalHours - 176) < 1e-6;
 
                     return (
                       <tr key={u.id} className="hover:bg-gray-50 dark:hover:bg-gray-700/30 group print:bg-transparent">
@@ -268,20 +283,18 @@ export function ScheduleGrid({
                               <div className="flex items-center gap-1 min-w-0 print:block">
                                 <span className="truncate text-xs sm:text-sm print:block print:whitespace-normal print:overflow-visible print:text-clip print:break-words print:text-[11px] print:leading-tight">{u.firstName} {u.lastName}</span>
                                 {u.gender && (
-                                  <span className={`text-[9px] sm:text-[10px] px-1 py-0.2 rounded font-semibold flex-shrink-0 print:hidden ${
-                                    u.gender === 'Female' 
-                                      ? 'bg-pink-100 text-pink-700 dark:bg-pink-900/40 dark:text-pink-300' 
+                                  <span className={`text-[9px] sm:text-[10px] px-1 py-0.2 rounded font-semibold flex-shrink-0 print:hidden ${u.gender === 'Female'
+                                      ? 'bg-pink-100 text-pink-700 dark:bg-pink-900/40 dark:text-pink-300'
                                       : 'bg-blue-100 text-blue-700 dark:bg-blue-900/40 dark:text-blue-300'
-                                  }`}>
+                                    }`}>
                                     {u.gender === 'Female' ? 'F' : 'M'}
                                   </span>
                                 )}
                               </div>
                               {!hideTotalHours && (
-                                <span className={`text-[10px] font-bold md:hidden flex-shrink-0 print:hidden ${
-                                  totalHours === 176 ? 'text-emerald-600 dark:text-emerald-400' : 'text-red-500'
-                                }`}>
-                                  {totalHours}h
+                                <span className={`text-[10px] font-bold md:hidden flex-shrink-0 print:hidden ${isExactTarget && !hasAttendanceDeduction ? 'text-emerald-600 dark:text-emerald-400' : 'text-red-500'
+                                  }`}>
+                                  {formatHours(totalHours)}h
                                 </span>
                               )}
                             </div>
@@ -301,10 +314,37 @@ export function ScheduleGrid({
                           const key = `${u.id}-${dateStr}`;
                           const activeData = pendingChanges[key] || shifts[key];
 
-                          let cellContent = '-';
+                          let cellContent: React.ReactNode = '-';
                           let cellColor = '';
+                          let attendanceTooltip: string | null = null;
+                          const isHolidayCell = holidayDates.has(dateStr);
+                          const isLateOverlay = showAttendanceOverlay && isDayLate(activeData);
+                          const isAbsentOverlay = showAttendanceOverlay && isDayAbsent(activeData);
 
-                          if (activeData) {
+                          if (isLateOverlay && activeData) {
+                            const lateMins = Number(activeData.late_minutes) || 0;
+                            const cellNetHours = calculateRenderedHours(
+                              activeData.shift,
+                              dateStr,
+                              isHolidayCell,
+                              activeData.hours,
+                              { attendanceStatus: activeData.attendance_status, lateMinutes: lateMins }
+                            );
+                            cellColor = LATE_DISPLAY_CONFIG.colorClass;
+                            cellContent = (
+                              <div className="flex flex-col items-center justify-center leading-none gap-0.5">
+                                <span className="text-[8px] sm:text-[9px] font-extrabold uppercase tracking-tight">LATE</span>
+                                <span className="text-[8px] sm:text-[9px] font-semibold opacity-95">{lateMins}m</span>
+                              </div>
+                            );
+                            attendanceTooltip = `Late: ${lateMins} min${lateMins === 1 ? '' : 's'} • Shift: ${formatShiftLabel(activeData.shift)} (${formatHours(cellNetHours)}h credited)`;
+                          } else if (isAbsentOverlay && activeData) {
+                            cellColor = SHIFTS['absent'].colorClass;
+                            cellContent = (
+                              <span className="text-[8px] sm:text-[9px] font-bold uppercase tracking-tight">ABSENT</span>
+                            );
+                            attendanceTooltip = `Absent • Scheduled: ${formatShiftLabel(activeData.shift)} (0h credited)`;
+                          } else if (activeData) {
                             const shiftType = AVAILABLE_SHIFTS.find(s => s.type === activeData.shift) || SHIFTS['on-leave'];
                             if (shiftType && shiftType.type !== 'free') {
                               const isFilteredOut = enableLegendFilter && !activeShiftTypes.has(shiftType.type);
@@ -323,7 +363,7 @@ export function ScheduleGrid({
 
                           const isPending = !!pendingChanges[key];
                           const hasPublicNotes = Boolean(activeData?.public_notes && activeData.public_notes.trim() !== '');
-                          const showNotesIndicator = hasPublicNotes;
+                          const showTooltip = hasPublicNotes || Boolean(attendanceTooltip);
 
                           return (
                             <td
@@ -335,29 +375,47 @@ export function ScheduleGrid({
                               onMouseEnter={() => !readOnly && onCellMouseEnter?.(u.id, dateStr)}
                               onClick={() => !readOnly && onCellClick?.(u.id, dateStr)}
                             >
-                              <div 
+                              <div
                                 className={`w-full h-7 sm:h-8 print:h-5 flex items-center justify-center rounded text-[11px] sm:text-xs print:text-[8.5px] print:tracking-tight print:whitespace-nowrap print:px-[1px] font-semibold relative select-none ${cellColor || 'hover:bg-gray-100 dark:hover:bg-gray-700 text-gray-400 print:text-gray-600'}`}
                               >
                                 {cellContent}
-                                {showNotesIndicator && (
-                                  <>
-                                    <div className="absolute top-0.5 right-0.5 w-1.5 h-1.5 bg-indigo-500 dark:bg-indigo-400 rounded-full print:hidden shadow-sm" />
-                                    <div className="absolute bottom-full left-1/2 -translate-x-1/2 mb-1 hidden group-hover/cell:block w-max max-w-[200px] bg-gray-900 dark:bg-gray-700 text-white text-xs rounded p-2 z-[60] shadow-lg text-left whitespace-normal break-words pointer-events-none">
-                                      {activeData.public_notes}
-                                      <div className="absolute top-full left-1/2 -translate-x-1/2 border-4 border-transparent border-t-gray-900 dark:border-t-gray-700" />
-                                    </div>
-                                  </>
+                                {hasPublicNotes && (
+                                  <div className={`absolute top-0.5 right-0.5 w-1.5 h-1.5 rounded-full print:hidden shadow-sm ${isLateOverlay ? 'bg-white' : 'bg-indigo-500 dark:bg-indigo-400'}`} />
+                                )}
+                                {showTooltip && (
+                                  <div className="absolute bottom-full left-1/2 -translate-x-1/2 mb-1 hidden group-hover/cell:block w-max max-w-[220px] bg-gray-900 dark:bg-gray-700 text-white text-xs rounded p-2 z-[60] shadow-lg text-left whitespace-normal break-words pointer-events-none space-y-1">
+                                    {attendanceTooltip && (
+                                      <div className={isLateOverlay ? 'font-semibold text-red-300' : 'font-semibold text-gray-200'}>
+                                        {attendanceTooltip}
+                                      </div>
+                                    )}
+                                    {hasPublicNotes && (
+                                      <div className={attendanceTooltip ? 'pt-1 border-t border-gray-700 dark:border-gray-600' : ''}>
+                                        {activeData.public_notes}
+                                      </div>
+                                    )}
+                                    <div className="absolute top-full left-1/2 -translate-x-1/2 border-4 border-transparent border-t-gray-900 dark:border-t-gray-700" />
+                                  </div>
                                 )}
                               </div>
                             </td>
                           );
                         })}
                         {!hideTotalHours && (
-                          <td className={`px-2 sm:px-4 py-2 print:hidden border-b border-l border-gray-200 dark:border-gray-700 text-center font-bold md:sticky md:right-0 bg-white dark:bg-gray-800 group-hover:bg-gray-50 dark:group-hover:bg-gray-700/30 ${totalHours === 176 ? 'text-emerald-600 dark:text-emerald-400' : 'text-red-500'
+                          <td className={`px-2 sm:px-4 py-2 print:hidden border-b border-l border-gray-200 dark:border-gray-700 text-center font-bold md:sticky md:right-0 bg-white dark:bg-gray-800 group-hover:bg-gray-50 dark:group-hover:bg-gray-700/30 ${isExactTarget && !hasAttendanceDeduction ? 'text-emerald-600 dark:text-emerald-400' : 'text-red-500'
                             }`}>
-                            <div className="flex items-center justify-center gap-1 text-xs sm:text-sm">
-                              {totalHours}h
-                              {totalHours !== 176 && <AlertCircle className="w-3.5 h-3.5 sm:w-4 sm:h-4 print:hidden flex-shrink-0" title="Must be exactly 176 hours" />}
+                            <div className="flex flex-col items-center justify-center leading-tight">
+                              <div className="flex items-center justify-center gap-1 text-xs sm:text-sm">
+                                {formatHours(totalHours)}h
+                                {!showAttendanceOverlay && !isExactTarget && (
+                                  <AlertCircle className="w-3.5 h-3.5 sm:w-4 sm:h-4 print:hidden flex-shrink-0" aria-label="Must be exactly 176 hours" />
+                                )}
+                              </div>
+                              {hasAttendanceDeduction && (
+                                <span className="text-[10px] font-medium text-gray-400 dark:text-gray-500">
+                                  /{formatHours(scheduledHours)}h
+                                </span>
+                              )}
                             </div>
                           </td>
                         )}
@@ -367,7 +425,7 @@ export function ScheduleGrid({
                 </React.Fragment>
               ))}
               {/* Daily Coverage Summary */}
-              {!readOnly && (() => {
+              {!readOnly && !showAttendanceOverlay && !hideCoverageSummary && (() => {
                 const allUsers = Object.values(groupedUsers).flat();
                 return (
                   <>
@@ -393,10 +451,9 @@ export function ScheduleGrid({
                         const isOk = count >= 2;
                         return (
                           <td key={dateStr} className={`border-b border-gray-200 dark:border-gray-700 text-center p-0.5 sm:p-1`}>
-                            <div className={`w-full h-6 flex items-center justify-center rounded text-xs font-bold ${
-                              isOk ? 'bg-emerald-100 dark:bg-emerald-900/40 text-emerald-700 dark:text-emerald-300' :
-                              'bg-red-100 dark:bg-red-900/40 text-red-700 dark:text-red-300'
-                            }`}>
+                            <div className={`w-full h-6 flex items-center justify-center rounded text-xs font-bold ${isOk ? 'bg-emerald-100 dark:bg-emerald-900/40 text-emerald-700 dark:text-emerald-300' :
+                                'bg-red-100 dark:bg-red-900/40 text-red-700 dark:text-red-300'
+                              }`}>
                               {count}
                             </div>
                           </td>
@@ -419,11 +476,10 @@ export function ScheduleGrid({
                         const isOk = count === 2;
                         return (
                           <td key={dateStr} className={`border-b border-gray-200 dark:border-gray-700 text-center p-0.5 sm:p-1`}>
-                            <div className={`w-full h-6 flex items-center justify-center rounded text-xs font-bold ${
-                              count === 0 ? 'text-gray-300 dark:text-gray-600' :
-                              isOk ? 'bg-emerald-100 dark:bg-emerald-900/40 text-emerald-700 dark:text-emerald-300' :
-                              'bg-red-100 dark:bg-red-900/40 text-red-700 dark:text-red-300'
-                            }`}>
+                            <div className={`w-full h-6 flex items-center justify-center rounded text-xs font-bold ${count === 0 ? 'text-gray-300 dark:text-gray-600' :
+                                isOk ? 'bg-emerald-100 dark:bg-emerald-900/40 text-emerald-700 dark:text-emerald-300' :
+                                  'bg-red-100 dark:bg-red-900/40 text-red-700 dark:text-red-300'
+                              }`}>
                               {count}
                             </div>
                           </td>
@@ -445,10 +501,9 @@ export function ScheduleGrid({
                         });
                         return (
                           <td key={dateStr} className={`border-b border-gray-200 dark:border-gray-700 text-center p-0.5 sm:p-1`}>
-                            <div className={`w-full h-6 flex items-center justify-center rounded text-xs font-bold ${
-                              count === 0 ? 'text-gray-300 dark:text-gray-600' :
-                              'bg-rose-100 dark:bg-rose-900/40 text-rose-700 dark:text-rose-300'
-                            }`}>
+                            <div className={`w-full h-6 flex items-center justify-center rounded text-xs font-bold ${count === 0 ? 'text-gray-300 dark:text-gray-600' :
+                                'bg-rose-100 dark:bg-rose-900/40 text-rose-700 dark:text-rose-300'
+                              }`}>
                               {count}
                             </div>
                           </td>
@@ -499,7 +554,7 @@ export function ScheduleGrid({
               <div className="h-14 print:h-12" />
               <div className="border-t border-black min-w-[250px] print:min-w-[200px] pt-1 inline-block">
                 <div className="font-bold">VLADIMIR M . PIANDO, MIS</div>
-                <div>CMT III, Head, IHOMP-IT Office</div>
+                <div>CMT III, Head, IMISS-IT Office</div>
               </div>
             </div>
             <div>

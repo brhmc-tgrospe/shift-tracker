@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { useAuth } from '../context/AuthContext';
-import { Users, Building2, Calendar, Moon, Sun, User as UserIcon, LogOut, Menu, X, Activity, FileText } from 'lucide-react';
+import { Users, Building2, Calendar, Moon, Sun, User as UserIcon, LogOut, Menu, X, Activity, FileText, Clock, ClipboardList } from 'lucide-react';
 import { useNavigate, Outlet, Link, useLocation } from 'react-router-dom';
 import { NotificationBell } from './NotificationBell';
 import logo from '../assets/shift-logo.png';
@@ -32,7 +32,8 @@ export function AdminLayout() {
     { name: 'Users', path: '/admin/users', icon: Users },
     { name: 'Departments', path: '/admin/departments', icon: Building2 },
     { name: 'Monthly Schedule', path: '/admin/schedule', icon: Calendar },
-    { name: 'Schedule Requests', path: '/admin/requests', icon: Calendar },
+    { name: 'Attendance', path: '/admin/attendance', icon: Clock },
+    { name: 'Schedule Requests', path: '/admin/requests', icon: ClipboardList },
   ];
 
   const navItems = user?.role === 'Developer'

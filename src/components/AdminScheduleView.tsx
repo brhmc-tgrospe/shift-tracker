@@ -10,8 +10,8 @@ import toast from 'react-hot-toast';
 import { useModal } from '../context/ModalContext';
 import { calculateRenderedHours, getMonthlyHolidayDates } from '../utils/hours';
 
-// We need a palette of shift types (exclude 'on-leave' as requested)
-const AVAILABLE_SHIFTS = Object.values(SHIFTS).filter(s => s.type !== 'on-leave');
+// Schedule planning palette excludes 'on-leave' and 'absent' (attendance status is managed in /admin/attendance)
+const AVAILABLE_SHIFTS = Object.values(SHIFTS).filter(s => s.type !== 'on-leave' && s.type !== 'absent');
 
 export function AdminScheduleView() {
   const { token, user } = useAuth();
@@ -146,7 +146,9 @@ export function AdminScheduleView() {
       shift: shiftInfo.type,
       hours: computedHours,
       notes: existingCell?.notes || '',
-      public_notes: existingCell?.public_notes || ''
+      public_notes: existingCell?.public_notes || '',
+      attendance_status: null,
+      late_minutes: 0
     };
 
     setPendingChanges(prev => ({
@@ -280,7 +282,9 @@ export function AdminScheduleView() {
           shift: s.shift,
           hours: s.hours,
           notes: existingCell?.notes || '',
-          public_notes: existingCell?.public_notes || ''
+          public_notes: existingCell?.public_notes || '',
+          attendance_status: null,
+          late_minutes: 0
         };
       });
       setPendingChanges(newPending);
@@ -315,7 +319,9 @@ export function AdminScheduleView() {
           shift: 'free',
           hours: 0,
           notes: existingCell?.notes || '',
-          public_notes: existingCell?.public_notes || ''
+          public_notes: existingCell?.public_notes || '',
+          attendance_status: null,
+          late_minutes: 0
         };
       });
     });

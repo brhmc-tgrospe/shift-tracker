@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
-import { Lock, Globe } from 'lucide-react';
-import { ShiftType, SHIFTS, DayData } from '../types';
-import { calculateRenderedHours } from '../utils/hours';
+import { Lock, Globe, Clock, UserX } from 'lucide-react';
+import { ShiftType, SHIFTS, DayData, isDayLate, isDayAbsent } from '../types';
+import { calculateRenderedHours, formatHours } from '../utils/hours';
 
 interface ShiftModalProps {
   date: string;
@@ -35,7 +35,9 @@ export function ShiftModal({ date, initialData, notesOnly, onSave, onClose }: Sh
         shift: newShift,
         hours: typeof newHours === 'number' ? newHours : 0,
         notes: notes.trim(),
-        public_notes: publicNotes.trim()
+        public_notes: publicNotes.trim(),
+        attendance_status: initialData?.attendance_status,
+        late_minutes: initialData?.late_minutes
       });
     }
   };
@@ -46,9 +48,24 @@ export function ShiftModal({ date, initialData, notesOnly, onSave, onClose }: Sh
       shift,
       hours: typeof hours === 'number' ? hours : 0,
       notes: notes.trim(),
-      public_notes: publicNotes.trim()
+      public_notes: publicNotes.trim(),
+      attendance_status: initialData?.attendance_status,
+      late_minutes: initialData?.late_minutes
     });
   };
+
+  const late = isDayLate(initialData);
+  const absent = isDayAbsent(initialData);
+  const lateMins = Number(initialData?.late_minutes) || 0;
+  const creditedHours = initialData
+    ? calculateRenderedHours(
+        initialData.shift,
+        date,
+        isInitiallyHoliday,
+        initialData.hours > 0 ? initialData.hours : undefined,
+        { attendanceStatus: initialData.attendance_status, lateMinutes: lateMins }
+      )
+    : 0;
 
   const hasPersonalNote = notes.trim().length > 0;
   const hasPublicNote = publicNotes.trim().length > 0;
@@ -66,6 +83,30 @@ export function ShiftModal({ date, initialData, notesOnly, onSave, onClose }: Sh
         </div>
         
         <div className="p-5 space-y-4">
+          {late && (
+            <div className="flex items-start gap-2.5 p-3 rounded-xl bg-red-50 dark:bg-red-900/30 border border-red-200 dark:border-red-800 text-red-800 dark:text-red-200">
+              <Clock className="w-4 h-4 mt-0.5 flex-shrink-0 text-red-600 dark:text-red-400" />
+              <div className="text-xs leading-relaxed">
+                <div className="font-bold text-red-700 dark:text-red-300">
+                  Tagged Late: {lateMins} minute{lateMins === 1 ? '' : 's'} late
+                </div>
+                <div>
+                  Scheduled shift: {SHIFTS[shift].label} • Credited: {formatHours(creditedHours)}h
+                </div>
+              </div>
+            </div>
+          )}
+          {absent && (
+            <div className="flex items-start gap-2.5 p-3 rounded-xl bg-gray-100 dark:bg-gray-700/70 border border-gray-300 dark:border-gray-600 text-gray-800 dark:text-gray-200">
+              <UserX className="w-4 h-4 mt-0.5 flex-shrink-0 text-gray-600 dark:text-gray-300" />
+              <div className="text-xs leading-relaxed">
+                <div className="font-bold">Tagged Absent</div>
+                <div>
+                  Scheduled shift: {SHIFTS[shift].label} • 0h credited
+                </div>
+              </div>
+            </div>
+          )}
           <div className="space-y-2">
             <label className="text-sm font-medium text-gray-700 dark:text-gray-300">Shift Type</label>
             {notesOnly ? (

@@ -1,9 +1,9 @@
 import React, { useEffect, useState, useMemo } from 'react';
 import { useAuth } from '../context/AuthContext';
-import { Users, Calendar, Briefcase, Coffee, Umbrella, Sparkles, ChevronRight, X } from 'lucide-react';
+import { Users, Calendar, Briefcase, Coffee, Umbrella, Sparkles, Clock, UserX, ChevronRight, X } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { motion, AnimatePresence } from 'framer-motion';
-import { formatShiftLabel } from '../types';
+import { formatShiftLabel, isDayLate, isDayAbsent } from '../types';
 
 interface MetricUser {
   id: number;
@@ -13,6 +13,8 @@ interface MetricUser {
   department_name: string | null;
   shift: string | null;
   hours: number | null;
+  attendance_status?: string | null;
+  late_minutes?: number | null;
 }
 
 interface MetricData {
@@ -25,6 +27,8 @@ interface DashboardMetrics {
   dayOff: MetricData;
   onLeave: MetricData;
   onHoliday: MetricData;
+  late: MetricData;
+  absent: MetricData;
 }
 
 export function AdminDashboard() {
@@ -78,13 +82,27 @@ export function AdminDashboard() {
         <p className="text-gray-500 dark:text-gray-400 mt-1">Today's workforce status at a glance.</p>
       </div>
 
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-6 gap-4">
         <MetricCard 
           title="Total Working Today" 
           count={metrics.working.count} 
           icon={<Briefcase className="w-6 h-6 text-indigo-600 dark:text-indigo-400" />} 
           bgColor="bg-indigo-50 dark:bg-indigo-900/20"
           onClick={() => handleCardClick('Working Today', metrics.working.users)}
+        />
+        <MetricCard 
+          title="Total Late Today" 
+          count={metrics.late?.count ?? 0} 
+          icon={<Clock className="w-6 h-6 text-red-600 dark:text-red-400" />} 
+          bgColor="bg-red-50 dark:bg-red-900/20"
+          onClick={() => handleCardClick('Late Today', metrics.late?.users ?? [])}
+        />
+        <MetricCard 
+          title="Total Absent Today" 
+          count={metrics.absent?.count ?? 0} 
+          icon={<UserX className="w-6 h-6 text-gray-600 dark:text-gray-300" />} 
+          bgColor="bg-gray-100 dark:bg-gray-800/70"
+          onClick={() => handleCardClick('Absent Today', metrics.absent?.users ?? [])}
         />
         <MetricCard 
           title="Total Day-Off Today" 
@@ -113,6 +131,7 @@ export function AdminDashboard() {
         <h3 className="text-lg font-semibold text-gray-900 dark:text-white mb-4">Quick Actions</h3>
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
           <QuickActionLink to="/admin/schedule" icon={<Calendar className="w-5 h-5" />} label="Manage Schedule" />
+          <QuickActionLink to="/admin/attendance" icon={<Clock className="w-5 h-5" />} label="Manage Attendance" />
           <QuickActionLink to="/admin/users" icon={<Users className="w-5 h-5" />} label="Manage Users" />
         </div>
       </div>
@@ -274,11 +293,23 @@ function UsersModal({ title, users, onClose }: { title: string, users: MetricUse
                       </p>
                     </div>
                   </div>
-                  {u.shift && u.shift !== 'free' && (
-                    <span className="flex-shrink-0 px-2.5 py-1 text-xs font-medium bg-gray-100 dark:bg-gray-700 text-gray-600 dark:text-gray-300 rounded-full whitespace-nowrap">
-                      {formatShiftLabel(u.shift)}
-                    </span>
-                  )}
+                  <div className="flex items-center gap-1.5 flex-shrink-0">
+                    {isDayLate(u) && (
+                      <span className="px-2.5 py-1 text-xs font-semibold bg-red-600 text-white rounded-full whitespace-nowrap">
+                        Late ({Number(u.late_minutes) || 0}m)
+                      </span>
+                    )}
+                    {isDayAbsent(u) && (
+                      <span className="px-2.5 py-1 text-xs font-semibold bg-gray-200 dark:bg-gray-700 text-gray-800 dark:text-gray-200 rounded-full whitespace-nowrap">
+                        Absent
+                      </span>
+                    )}
+                    {u.shift && u.shift !== 'free' && u.shift !== 'absent' && (
+                      <span className="px-2.5 py-1 text-xs font-medium bg-gray-100 dark:bg-gray-700 text-gray-600 dark:text-gray-300 rounded-full whitespace-nowrap">
+                        {formatShiftLabel(u.shift)}
+                      </span>
+                    )}
+                  </div>
                 </li>
               ))}
             </ul>

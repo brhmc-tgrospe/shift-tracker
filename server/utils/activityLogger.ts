@@ -35,6 +35,22 @@ export function formatLogDateServer(dateStr: string): string {
     : dateObj.toLocaleDateString('en-US', { month: 'long', day: 'numeric' });
 }
 
+export function formatAttendanceStatusLabel(
+  shift: string | undefined | null,
+  attendanceStatus: string | undefined | null,
+  lateMinutes?: number | null
+): string {
+  const normalizedStatus = (attendanceStatus || '').trim().toLowerCase();
+  const mins = Number(lateMinutes) || 0;
+  if (normalizedStatus === 'absent' || (shift || '').trim().toLowerCase() === 'absent') {
+    return 'Absent';
+  }
+  if (normalizedStatus === 'late' || mins > 0) {
+    return mins > 0 ? `Late (${mins}m)` : 'Late';
+  }
+  return formatShiftLabelServer(shift);
+}
+
 export function formatShiftChangeServer(
   dateStr: string,
   oldShift: string | undefined | null,
@@ -44,6 +60,21 @@ export function formatShiftChangeServer(
   const oldLabel = formatShiftLabelServer(oldShift);
   const newLabel = formatShiftLabelServer(newShift);
   return `${dateFormatted} from ${oldLabel} to ${newLabel}`;
+}
+
+export function formatAttendanceChangeServer(
+  dateStr: string,
+  oldShift: string | undefined | null,
+  oldAttendanceStatus: string | undefined | null,
+  oldLateMinutes: number | undefined | null,
+  newShift: string | undefined | null,
+  newAttendanceStatus: string | undefined | null,
+  newLateMinutes: number | undefined | null
+): string {
+  const dateFormatted = formatLogDateServer(dateStr);
+  const oldDesc = formatAttendanceStatusLabel(oldShift, oldAttendanceStatus, oldLateMinutes);
+  const newDesc = formatAttendanceStatusLabel(newShift, newAttendanceStatus, newLateMinutes);
+  return `${dateFormatted} from ${oldDesc} to ${newDesc}`;
 }
 
 export async function logActivity(
@@ -57,8 +88,18 @@ export async function logActivity(
 
     const enrichedDetails = { ...details };
 
-    // Format single shift change
-    if (enrichedDetails.date && (enrichedDetails.oldShift !== undefined || enrichedDetails.newShift !== undefined)) {
+    // Format attendance update log
+    if (action === 'ATTENDANCE_UPDATED' && enrichedDetails.date) {
+      enrichedDetails.formatted = formatAttendanceChangeServer(
+        enrichedDetails.date,
+        enrichedDetails.oldShift,
+        enrichedDetails.oldAttendanceStatus,
+        enrichedDetails.oldLateMinutes,
+        enrichedDetails.newShift,
+        enrichedDetails.newAttendanceStatus,
+        enrichedDetails.lateMinutes
+      );
+    } else if (enrichedDetails.date && (enrichedDetails.oldShift !== undefined || enrichedDetails.newShift !== undefined)) {
       enrichedDetails.formatted = formatShiftChangeServer(
         enrichedDetails.date,
         enrichedDetails.oldShift,

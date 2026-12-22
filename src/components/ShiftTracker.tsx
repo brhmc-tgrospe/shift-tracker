@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
 import { Calendar } from './Calendar';
 import { Legend } from './Legend';
 import { Metrics } from './Metrics';
@@ -66,7 +66,7 @@ export function ShiftTracker() {
     }
   };
 
-  const fetchShifts = async () => {
+  const fetchShifts = useCallback(async () => {
     try {
       const res = await fetch('/api/shifts', {
         headers: { 'Authorization': `Bearer ${token}` }
@@ -80,25 +80,46 @@ export function ShiftTracker() {
     } finally {
       setIsLoaded(true);
     }
-  };
-
-  // Load from API
-  useEffect(() => {
-    fetchShifts();
   }, [token]);
 
+  // Load from API and refresh automatically when returning to the tab/window
+  useEffect(() => {
+    fetchShifts();
+    const handleFocus = () => {
+      fetchShifts();
+    };
+    const handleVisibilityChange = () => {
+      if (document.visibilityState === 'visible') {
+        fetchShifts();
+      }
+    };
+    window.addEventListener('focus', handleFocus);
+    document.addEventListener('visibilitychange', handleVisibilityChange);
+    return () => {
+      window.removeEventListener('focus', handleFocus);
+      document.removeEventListener('visibilitychange', handleVisibilityChange);
+    };
+  }, [fetchShifts]);
+
   const handleUpdateDay = async (data: DayData) => {
-    // Optimistic UI update
+    // Optimistic UI update (preserve attendance metadata when editing notes)
     setDayDataMap(prev => {
       const next = { ...prev };
+      const existing = prev[data.date];
+      const mergedData: DayData = {
+        ...data,
+        attendance_status: data.attendance_status !== undefined ? data.attendance_status : existing?.attendance_status,
+        late_minutes: data.late_minutes !== undefined ? data.late_minutes : existing?.late_minutes
+      };
       const hasNotes = Boolean(
-        (data.notes && data.notes.trim() !== '') ||
-        (data.public_notes && data.public_notes.trim() !== '')
+        (mergedData.notes && mergedData.notes.trim() !== '') ||
+        (mergedData.public_notes && mergedData.public_notes.trim() !== '')
       );
-      if (data.shift === 'free' && data.hours === 0 && !hasNotes) {
-        delete next[data.date];
+      const hasAttendance = Boolean(mergedData.attendance_status) || (Number(mergedData.late_minutes) || 0) > 0;
+      if (mergedData.shift === 'free' && mergedData.hours === 0 && !hasNotes && !hasAttendance) {
+        delete next[mergedData.date];
       } else {
-        next[data.date] = data;
+        next[mergedData.date] = mergedData;
       }
       return next;
     });

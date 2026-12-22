@@ -8,6 +8,7 @@ import { JWT_SECRET, authenticateToken, requireDeveloper, requireAdminOrDevelope
 import scheduleRequestsRouter from './routes/scheduleRequests.js';
 import activityLogsRouter from './routes/activityLogs.js';
 import holidaysRouter from './routes/holidays.js';
+import attendanceRouter from './routes/attendance.js';
 import { logActivity } from './utils/activityLogger.js';
 import { categorizeDashboardMetrics, type DashboardMetricUserRow } from './services/dashboardMetricsService.js';
 
@@ -481,7 +482,7 @@ app.delete('/api/departments/:id', authenticateToken, requireAdminOrDeveloper, a
 app.get('/api/shifts', authenticateToken, async (req, res) => {
   const user = (req as any).user;
   try {
-    const rows = await sql`SELECT date, shift, hours, notes, public_notes FROM shifts WHERE user_id = ${user.id}`;
+    const rows = await sql`SELECT date, shift, hours, notes, public_notes, attendance_status, COALESCE(late_minutes, 0) as late_minutes FROM shifts WHERE user_id = ${user.id}`;
     const dayDataMap: Record<string, any> = {};
     for (const shift of rows) {
       dayDataMap[shift.date] = shift;
@@ -495,7 +496,7 @@ app.get('/api/shifts', authenticateToken, async (req, res) => {
 app.get('/api/users/:id/shifts', authenticateToken, async (req, res) => {
   const { id } = req.params;
   try {
-    const rows = await sql`SELECT date, shift, hours, public_notes FROM shifts WHERE user_id = ${id}`;
+    const rows = await sql`SELECT date, shift, hours, public_notes, attendance_status, COALESCE(late_minutes, 0) as late_minutes FROM shifts WHERE user_id = ${id}`;
     const dayDataMap: Record<string, any> = {};
     for (const shift of rows) {
       dayDataMap[shift.date] = shift;
@@ -527,7 +528,7 @@ app.get('/api/shifts/all', authenticateToken, requireAdminOrDeveloper, async (re
   const { month } = req.query; // YYYY-MM
   try {
     const rows = await sql`
-      SELECT user_id, date, shift, hours, public_notes 
+      SELECT user_id, date, shift, hours, public_notes, attendance_status, COALESCE(late_minutes, 0) as late_minutes
       FROM shifts 
       WHERE date LIKE ${month + '%'}
     `;
@@ -550,11 +551,12 @@ app.put('/api/shifts/notes', authenticateToken, async (req, res) => {
   const cleanPublicNotes = typeof public_notes === 'string' ? public_notes.trim() : '';
 
   try {
-    const existing = await sql`SELECT shift, hours FROM shifts WHERE user_id = ${user.id} AND date = ${date}`;
+    const existing = await sql`SELECT shift, hours, attendance_status, COALESCE(late_minutes, 0) as late_minutes FROM shifts WHERE user_id = ${user.id} AND date = ${date}`;
     const currentShift = existing.length > 0 ? existing[0].shift : 'free';
     const currentHours = existing.length > 0 ? Number(existing[0].hours) : 0;
+    const hasAttendance = existing.length > 0 && (Boolean(existing[0].attendance_status) || Number(existing[0].late_minutes) > 0);
 
-    if (currentShift === 'free' && currentHours === 0 && !cleanNotes && !cleanPublicNotes) {
+    if (currentShift === 'free' && currentHours === 0 && !hasAttendance && !cleanNotes && !cleanPublicNotes) {
       await sql`DELETE FROM shifts WHERE user_id = ${user.id} AND date = ${date}`;
     } else {
       // Upsert but ONLY for notes. If shift doesn't exist, we default to 'free' / 0 hours to hold the note.
@@ -694,7 +696,7 @@ app.post('/api/shifts/bulk', authenticateToken, requireAdminOrDeveloper, async (
         `;
         await sql`
           UPDATE shifts
-          SET shift = 'free', hours = 0
+          SET shift = 'free', hours = 0, attendance_status = NULL, late_minutes = 0
           WHERE (user_id, date) IN (
             SELECT * FROM unnest(${userIds}::int[], ${dates}::varchar[])
           )
@@ -714,9 +716,9 @@ app.post('/api/shifts/bulk', authenticateToken, requireAdminOrDeveloper, async (
         const notesList = chunk.map(s => s.notes || '');
 
         await sql`
-          INSERT INTO shifts (user_id, date, shift, hours, notes)
+          INSERT INTO shifts (user_id, date, shift, hours, notes, attendance_status, late_minutes)
           SELECT 
-            u.user_id, u.date, u.shift, u.hours, u.notes
+            u.user_id, u.date, u.shift, u.hours, u.notes, NULL, 0
           FROM unnest(
             ${userIds}::int[],
             ${dates}::varchar[],
@@ -726,7 +728,9 @@ app.post('/api/shifts/bulk', authenticateToken, requireAdminOrDeveloper, async (
           ) AS u(user_id, date, shift, hours, notes)
           ON CONFLICT (user_id, date) DO UPDATE SET
             shift = EXCLUDED.shift,
-            hours = EXCLUDED.hours
+            hours = EXCLUDED.hours,
+            attendance_status = NULL,
+            late_minutes = 0
         `;
       }
     }
@@ -753,7 +757,7 @@ app.get('/api/dashboard/metrics', authenticateToken, requireAdminOrDeveloper, as
       SELECT 
         u.id, u.username, u."firstName", u."lastName", u.department_id, 
         d.name as department_name,
-        s.shift, s.hours, s.public_notes
+        s.shift, s.hours, s.public_notes, s.attendance_status, COALESCE(s.late_minutes, 0) as late_minutes
       FROM users u
       LEFT JOIN shifts s ON u.id = s.user_id AND s.date = ${today}
       LEFT JOIN departments d ON u.department_id = d.id
@@ -783,18 +787,29 @@ app.post('/api/shifts/duplicate', authenticateToken, requireAdminOrDeveloper, as
     const daysInTargetMonth = new Date(targetYear, targetMonthNum, 0).getDate();
 
     const sourceShifts = await sql`
-      SELECT date, shift, hours
+      SELECT date, shift
       FROM shifts 
       WHERE user_id = ${userId} AND date LIKE ${sourceMonth + '%'}
     `;
 
+    const getDefaultShiftHours = (shiftKey: string): number => {
+      if (shiftKey === '12h-m' || shiftKey === '12h-e') return 12;
+      if (shiftKey === '8h' || shiftKey === 'holiday' || shiftKey === 'on-leave') return 8;
+      return 0;
+    };
+
     const newShifts = [];
     for (const shift of sourceShifts) {
+      if (shift.shift === 'absent') continue;
       const dayStr = shift.date.split('-')[2];
       const dayNum = parseInt(dayStr, 10);
       if (dayNum <= daysInTargetMonth) {
         const targetDate = `${targetMonth}-${dayStr}`;
-        newShifts.push({ ...shift, date: targetDate });
+        newShifts.push({
+          date: targetDate,
+          shift: shift.shift,
+          hours: getDefaultShiftHours(shift.shift)
+        });
       }
     }
 
@@ -812,7 +827,7 @@ app.post('/api/shifts/duplicate', authenticateToken, requireAdminOrDeveloper, as
         `;
         await sql`
           UPDATE shifts
-          SET shift = 'free', hours = 0
+          SET shift = 'free', hours = 0, attendance_status = NULL, late_minutes = 0
           WHERE user_id = ${userId} AND date = ANY(${deleteDates})
         `;
       }
@@ -824,9 +839,9 @@ app.post('/api/shifts/duplicate', authenticateToken, requireAdminOrDeveloper, as
         const hoursList = toUpsert.map(s => s.hours || 0);
 
         await sql`
-          INSERT INTO shifts (user_id, date, shift, hours, notes)
+          INSERT INTO shifts (user_id, date, shift, hours, notes, attendance_status, late_minutes)
           SELECT 
-            u.user_id, u.date, u.shift, u.hours, ''
+            u.user_id, u.date, u.shift, u.hours, '', NULL, 0
           FROM unnest(
             ${userIds}::int[],
             ${dates}::varchar[],
@@ -835,7 +850,9 @@ app.post('/api/shifts/duplicate', authenticateToken, requireAdminOrDeveloper, as
           ) AS u(user_id, date, shift, hours)
           ON CONFLICT (user_id, date) DO UPDATE SET
             shift = EXCLUDED.shift,
-            hours = EXCLUDED.hours
+            hours = EXCLUDED.hours,
+            attendance_status = NULL,
+            late_minutes = 0
         `;
       }
 
@@ -855,6 +872,7 @@ app.post('/api/shifts/duplicate', authenticateToken, requireAdminOrDeveloper, as
 app.use('/api/requests', scheduleRequestsRouter);
 app.use('/api/activity-logs', activityLogsRouter);
 app.use('/api/holidays', holidaysRouter);
+app.use('/api/attendance', attendanceRouter);
 
 // For Vercel Serverless Functions, we need to export the Express app
 export default app;

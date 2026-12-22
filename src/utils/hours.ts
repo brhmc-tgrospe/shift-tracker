@@ -156,9 +156,37 @@ export function isWeekendDay(dateStr: string): boolean {
   return day === 0 || day === 6;
 }
 
+export interface AttendanceHoursOptions {
+  attendanceStatus?: string | null;
+  lateMinutes?: number | null;
+}
+
+/**
+ * Formats hours cleanly up to 2 decimal places without trailing zeros.
+ * Example: 176 -> "176", 175.5 -> "175.5", 175.8333 -> "175.83"
+ */
+export function formatHours(hours: number): string {
+  const safeHours = Number.isFinite(hours) ? Math.max(0, hours) : 0;
+  const rounded = Math.round((safeHours + Number.EPSILON) * 100) / 100;
+  return rounded.toString();
+}
+
+/**
+ * Formats fractional hours as hours and minutes (e.g. 175.8333 -> "175h 50m", 176 -> "176h").
+ */
+export function formatHoursAndMinutes(hours: number): string {
+  const safeHours = Number.isFinite(hours) ? Math.max(0, hours) : 0;
+  const totalMinutes = Math.round(safeHours * 60);
+  const wholeHours = Math.floor(totalMinutes / 60);
+  const remainingMinutes = totalMinutes % 60;
+  if (remainingMinutes === 0) return `${wholeHours}h`;
+  return `${wholeHours}h ${remainingMinutes}m`;
+}
+
 /**
  * Calculates the rendered hours for a given shift on a specific date.
  * Pursuant to DOH / BRHMC Memorandum No. 2026-094 & Weekend Holiday Rules:
+ * - If marked absent (attendanceStatus === 'absent' or shift === 'absent'), returns 0.
  * - When a holiday falls on a WEEKEND (Saturday or Sunday):
  *   - 12h shifts ('12h-m' or '12h-e') receive 20 hours (12h worked + 8h holiday premium).
  *   - Off-duty / non-working staff ('off', 'free', 'holiday', etc.) receive NO additional 8h credit (0 hours).
@@ -166,14 +194,20 @@ export function isWeekendDay(dateStr: string): boolean {
  *   - 12h shifts receive 20 hours (12h worked + 8h holiday credit).
  *   - 8h shifts receive 16 hours (8h worked + 8h holiday credit).
  *   - Off-duty / non-working staff receive 8 hours statutory holiday credit.
- * - Regular non-holiday days follow standard shift hours.
+ * - Late minutes are deducted from the worked shift portion without double-deducting stored explicitHours.
  */
 export function calculateRenderedHours(
   shift: ShiftType | string | undefined | null,
   dateStrOrIsHoliday: string | boolean,
   isHolidayParam?: boolean,
-  explicitHours?: number
+  explicitHours?: number,
+  attendanceOptions?: AttendanceHoursOptions
 ): number {
+  const normalizedAttendance = (attendanceOptions?.attendanceStatus ?? '').trim().toLowerCase();
+  if (normalizedAttendance === 'absent' || shift === 'absent') {
+    return 0;
+  }
+
   let dateStr: string | undefined;
   let isHoliday = false;
 
@@ -187,50 +221,40 @@ export function calculateRenderedHours(
     }
   }
 
+  const rawLateMinutes = Number(attendanceOptions?.lateMinutes) || 0;
+  const lateMinutes = rawLateMinutes > 0 ? rawLateMinutes : 0;
   const isWeekend = dateStr ? isWeekendDay(dateStr) : false;
 
+  let baseHours = 0;
+
   if (isHoliday) {
-    // 12-hour duty on any holiday (weekend or weekday) always receives 20 hours
     if (shift === '12h-m' || shift === '12h-e') {
-      return 20; // 12h worked + 8h premium
+      baseHours = 20; // 12h worked + 8h premium
+    } else if (shift === '8h') {
+      baseHours = 16; // 8h worked + 8h premium
+    } else if (isWeekend) {
+      baseHours = lateMinutes === 0 && typeof explicitHours === 'number' && explicitHours > 0
+        ? explicitHours
+        : 0;
+    } else {
+      baseHours = 8; // Non-working shifts on a weekday holiday receive 8h statutory credit
     }
-    // 8-hour duty on holiday
-    if (shift === '8h') {
-      return 16; // 8h worked + 8h premium
-    }
-
-    // Non-working shifts on a Weekend Holiday: strictly NO additional 8 hours
-    if (isWeekend) {
-      if (typeof explicitHours === 'number' && explicitHours > 0) {
-        return explicitHours;
-      }
-      return 0;
-    }
-
-    // Non-working shifts on a Weekday Holiday: receive 8 hours statutory credit
-    return 8;
+  } else if (shift === '12h-m' || shift === '12h-e') {
+    baseHours = 12;
+  } else if (shift === '8h' || shift === 'on-leave' || shift === 'holiday') {
+    baseHours = 8;
+  } else if (lateMinutes === 0 && typeof explicitHours === 'number' && explicitHours > 0) {
+    baseHours = explicitHours;
+  } else if (shift && SHIFTS[shift as ShiftType]) {
+    baseHours = SHIFTS[shift as ShiftType].defaultHours;
   }
 
-  // Non-holiday dates
-  if (shift === '12h-m' || shift === '12h-e') {
-    return 12;
-  }
-  if (shift === '8h' || shift === 'on-leave') {
-    return 8;
-  }
-  if (shift === 'holiday') {
-    return 8;
+  if (lateMinutes > 0 && baseHours > 0) {
+    const maxWorkedHours =
+      shift === '12h-m' || shift === '12h-e' ? 12 : shift === '8h' ? 8 : baseHours;
+    const deduction = Math.min(maxWorkedHours, lateMinutes / 60);
+    return Math.max(0, baseHours - deduction);
   }
 
-  // Explicit hours override if provided
-  if (typeof explicitHours === 'number' && explicitHours > 0) {
-    return explicitHours;
-  }
-
-  // Fallback to shift definition default if available
-  if (shift && SHIFTS[shift as ShiftType]) {
-    return SHIFTS[shift as ShiftType].defaultHours;
-  }
-
-  return 0;
+  return baseHours;
 }

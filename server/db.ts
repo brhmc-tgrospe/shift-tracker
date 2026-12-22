@@ -74,6 +74,8 @@ export const initDB = async () => {
         hours REAL NOT NULL,
         notes TEXT,
         public_notes TEXT,
+        attendance_status VARCHAR(20) DEFAULT NULL,
+        late_minutes INTEGER DEFAULT 0,
         UNIQUE(user_id, date),
         FOREIGN KEY(user_id) REFERENCES users(id) ON DELETE CASCADE
       );
@@ -81,6 +83,18 @@ export const initDB = async () => {
 
     try {
       await sql`ALTER TABLE shifts ADD COLUMN public_notes TEXT`;
+    } catch (e: any) {
+      // Ignore if column already exists
+    }
+
+    try {
+      await sql`ALTER TABLE shifts ADD COLUMN attendance_status VARCHAR(20) DEFAULT NULL`;
+    } catch (e: any) {
+      // Ignore if column already exists
+    }
+
+    try {
+      await sql`ALTER TABLE shifts ADD COLUMN late_minutes INTEGER DEFAULT 0`;
     } catch (e: any) {
       // Ignore if column already exists
     }

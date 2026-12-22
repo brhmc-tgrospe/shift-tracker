@@ -1,9 +1,9 @@
 import React, { useState, useMemo } from 'react';
 import { getDaysInMonth, getFirstDayOfMonth, formatYYYYMMDD, DAY_NAMES, MONTH_NAMES } from '../utils/date';
-import { DayData, SHIFTS } from '../types';
+import { DayData, SHIFTS, LATE_DISPLAY_CONFIG, isDayLate, isDayAbsent } from '../types';
 import { ShiftModal } from './ShiftModal';
 import { ChevronLeft, ChevronRight, ChevronsLeft, ChevronsRight, MessageSquare, Globe } from 'lucide-react';
-import { calculateRenderedHours, getMonthlyHolidayDates } from '../utils/hours';
+import { calculateRenderedHours, formatHours, getMonthlyHolidayDates } from '../utils/hours';
 
 interface CalendarProps {
   currentYear: number;
@@ -116,56 +116,114 @@ export function Calendar({
             const data = dayDataMap[dateStr];
             const isHoliday = holidayDates.has(dateStr) || data?.shift === 'holiday';
             const shiftDef = data ? SHIFTS[data.shift] : SHIFTS['free'];
+            const late = isDayLate(data);
+            const absent = isDayAbsent(data);
+            const lateMins = Number(data?.late_minutes) || 0;
             const displayHours = data
-              ? calculateRenderedHours(data.shift, dateStr, isHoliday, data.hours > 0 ? data.hours : undefined)
+              ? calculateRenderedHours(
+                  data.shift,
+                  dateStr,
+                  isHoliday,
+                  data.hours > 0 ? data.hours : undefined,
+                  { attendanceStatus: data.attendance_status, lateMinutes: lateMins }
+                )
               : 0;
+
+            const cellColorClass = late
+              ? LATE_DISPLAY_CONFIG.colorClass
+              : absent
+              ? SHIFTS['absent'].colorClass
+              : shiftDef.colorClass;
 
             const hasPersonalNote = Boolean(data?.notes?.trim());
             const hasPublicNote = Boolean(data?.public_notes?.trim());
             const hasAnyNote = hasPersonalNote || hasPublicNote;
+            const showTooltip = hasAnyNote || late || absent;
             
             return (
               <button
                 key={day}
                 onClick={() => { if (!readOnly || allowNotesEdit) setSelectedDate(dateStr); }}
-                className={`group relative aspect-square flex flex-col items-center justify-center rounded-xl border transition-all duration-200 ${(!readOnly || allowNotesEdit) ? 'hover:scale-[1.02] active:scale-95 cursor-pointer' : 'cursor-default opacity-90'} ${shiftDef.colorClass}`}
+                className={`group relative aspect-square flex flex-col items-center justify-center rounded-xl border transition-all duration-200 ${(!readOnly || allowNotesEdit) ? 'hover:scale-[1.02] active:scale-95 cursor-pointer' : 'cursor-default opacity-90'} ${cellColorClass}`}
               >
                 <span className="text-sm sm:text-base font-medium leading-none">{day}</span>
-                {displayHours > 0 && (
-                  <span className="text-[9px] sm:text-[10px] font-bold opacity-70 mt-0.5 sm:mt-1 leading-none">
-                    {displayHours}h
-                  </span>
-                )}
-                {hasAnyNote && (
+                {late ? (
                   <>
-                    <div className="absolute top-1.5 left-1.5 flex items-center gap-0.5">
-                      {hasPersonalNote && (
-                        <MessageSquare className="w-3.5 h-3.5 opacity-60" />
-                      )}
-                      {hasPublicNote && (
-                        <Globe className="w-3.5 h-3.5 text-indigo-600 dark:text-indigo-300 opacity-85" />
-                      )}
-                    </div>
-                    <div className="absolute z-50 invisible group-hover:visible opacity-0 group-hover:opacity-100 bottom-[calc(100%+8px)] w-52 bg-gray-900 text-white dark:bg-gray-100 dark:text-gray-900 text-xs text-left rounded-lg p-2.5 shadow-xl transition-all duration-200 pointer-events-none break-words space-y-1.5">
-                      {hasPersonalNote && (
-                        <div>
-                          <div className="text-[10px] font-semibold uppercase tracking-wider text-gray-400 dark:text-gray-500">
-                            Personal Note
-                          </div>
-                          <div>{data?.notes}</div>
-                        </div>
-                      )}
-                      {hasPublicNote && (
-                        <div className={hasPersonalNote ? 'pt-1 border-t border-gray-700 dark:border-gray-300' : ''}>
-                          <div className="text-[10px] font-semibold uppercase tracking-wider text-indigo-400 dark:text-indigo-600">
-                            Public Note
-                          </div>
-                          <div>{data?.public_notes}</div>
-                        </div>
-                      )}
-                      <div className="absolute top-full left-1/2 -translate-x-1/2 border-4 border-transparent border-t-gray-900 dark:border-t-gray-100"></div>
-                    </div>
+                    <span className="mt-0.5 sm:mt-1 px-1 py-0.5 rounded bg-white/20 text-[8px] sm:text-[9px] font-bold leading-none whitespace-nowrap">
+                      Late • {lateMins}m
+                    </span>
+                    <span className="text-[8px] sm:text-[9px] font-semibold opacity-90 mt-0.5 leading-none">
+                      {formatHours(displayHours)}h
+                    </span>
                   </>
+                ) : absent ? (
+                  <>
+                    <span className="mt-0.5 sm:mt-1 text-[8px] sm:text-[9px] font-bold uppercase leading-none">
+                      Absent
+                    </span>
+                    <span className="text-[8px] sm:text-[9px] font-semibold opacity-75 mt-0.5 leading-none">
+                      0h
+                    </span>
+                  </>
+                ) : displayHours > 0 ? (
+                  <span className="text-[9px] sm:text-[10px] font-bold opacity-70 mt-0.5 sm:mt-1 leading-none">
+                    {formatHours(displayHours)}h
+                  </span>
+                ) : null}
+                {hasAnyNote && (
+                  <div className="absolute top-1.5 left-1.5 flex items-center gap-0.5">
+                    {hasPersonalNote && (
+                      <MessageSquare className="w-3.5 h-3.5 opacity-75" />
+                    )}
+                    {hasPublicNote && (
+                      <Globe className={`w-3.5 h-3.5 opacity-90 ${late ? 'text-white' : 'text-indigo-600 dark:text-indigo-300'}`} />
+                    )}
+                  </div>
+                )}
+                {showTooltip && (
+                  <div className="absolute z-50 invisible group-hover:visible opacity-0 group-hover:opacity-100 bottom-[calc(100%+8px)] w-56 bg-gray-900 text-white dark:bg-gray-100 dark:text-gray-900 text-xs text-left rounded-lg p-2.5 shadow-xl transition-all duration-200 pointer-events-none break-words space-y-1.5">
+                    {late && (
+                      <div className={hasAnyNote ? 'pb-1.5 border-b border-gray-700 dark:border-gray-300' : ''}>
+                        <div className="text-[10px] font-bold uppercase tracking-wider text-red-400 dark:text-red-600">
+                          Late Record
+                        </div>
+                        <div className="font-medium">
+                          Late by {lateMins} minute{lateMins === 1 ? '' : 's'}
+                        </div>
+                        <div className="opacity-80">
+                          Shift: {shiftDef.label} • Credited: {formatHours(displayHours)}h
+                        </div>
+                      </div>
+                    )}
+                    {absent && (
+                      <div className={hasAnyNote ? 'pb-1.5 border-b border-gray-700 dark:border-gray-300' : ''}>
+                        <div className="text-[10px] font-bold uppercase tracking-wider text-gray-400 dark:text-gray-500">
+                          Absent Record
+                        </div>
+                        <div className="font-medium">Marked Absent</div>
+                        <div className="opacity-80">
+                          Scheduled: {shiftDef.label} • 0h credited
+                        </div>
+                      </div>
+                    )}
+                    {hasPersonalNote && (
+                      <div>
+                        <div className="text-[10px] font-semibold uppercase tracking-wider text-gray-400 dark:text-gray-500">
+                          Personal Note
+                        </div>
+                        <div>{data?.notes}</div>
+                      </div>
+                    )}
+                    {hasPublicNote && (
+                      <div className={hasPersonalNote ? 'pt-1 border-t border-gray-700 dark:border-gray-300' : ''}>
+                        <div className="text-[10px] font-semibold uppercase tracking-wider text-indigo-400 dark:text-indigo-600">
+                          Public Note
+                        </div>
+                        <div>{data?.public_notes}</div>
+                      </div>
+                    )}
+                    <div className="absolute top-full left-1/2 -translate-x-1/2 border-4 border-transparent border-t-gray-900 dark:border-t-gray-100"></div>
+                  </div>
                 )}
               </button>
             );

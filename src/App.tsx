@@ -7,6 +7,7 @@ import { AdminLayout } from './components/AdminLayout';
 import { UsersView } from './components/UsersView';
 import { DepartmentsView } from './components/DepartmentsView';
 import { AdminScheduleView } from './components/AdminScheduleView';
+import { AdminAttendanceView } from './components/AdminAttendanceView';
 import { Profile } from './components/Profile';
 import { AdminDashboard } from './components/AdminDashboard';
 import { ScheduleRequestsAdminView } from './components/ScheduleRequestsAdminView';
@@ -67,6 +68,7 @@ export default function App() {
             <Route path="users" element={<UsersView />} />
             <Route path="departments" element={<DepartmentsView />} />
             <Route path="schedule" element={<AdminScheduleView />} />
+            <Route path="attendance" element={<AdminAttendanceView />} />
             <Route path="requests" element={<ScheduleRequestsAdminView />} />
             <Route path="logs" element={<ActivityLogsView />} />
           </Route>

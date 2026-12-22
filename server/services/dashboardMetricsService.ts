@@ -8,6 +8,8 @@ export interface DashboardMetricUserRow {
   shift: string | null;
   hours: number | null;
   public_notes: string | null;
+  attendance_status?: string | null;
+  late_minutes?: number | null;
 }
 
 export interface DashboardMetricGroup {
@@ -20,6 +22,8 @@ export interface DashboardMetricsResponse {
   dayOff: DashboardMetricGroup;
   onLeave: DashboardMetricGroup;
   onHoliday: DashboardMetricGroup;
+  late: DashboardMetricGroup;
+  absent: DashboardMetricGroup;
 }
 
 /**
@@ -32,9 +36,22 @@ export function categorizeDashboardMetrics(
   const dayOff: DashboardMetricUserRow[] = [];
   const onLeave: DashboardMetricUserRow[] = [];
   const onHoliday: DashboardMetricUserRow[] = [];
+  const late: DashboardMetricUserRow[] = [];
+  const absent: DashboardMetricUserRow[] = [];
 
   for (const row of rows) {
     const normalizedShift = (row.shift ?? '').trim().toLowerCase();
+    const normalizedAttendance = (row.attendance_status ?? '').trim().toLowerCase();
+    const lateMins = Number(row.late_minutes) || 0;
+
+    if (normalizedAttendance === 'absent' || normalizedShift === 'absent') {
+      absent.push(row);
+      continue;
+    }
+
+    if (normalizedAttendance === 'late' || lateMins > 0) {
+      late.push(row);
+    }
 
     if (!normalizedShift || normalizedShift === 'free' || normalizedShift === 'off') {
       dayOff.push(row);
@@ -42,7 +59,7 @@ export function categorizeDashboardMetrics(
       onLeave.push(row);
     } else if (normalizedShift === 'holiday') {
       onHoliday.push(row);
-    } else if (normalizedShift !== 'n/a' && normalizedShift !== 'absent') {
+    } else if (normalizedShift !== 'n/a') {
       working.push(row);
     }
   }
@@ -52,5 +69,7 @@ export function categorizeDashboardMetrics(
     dayOff: { count: dayOff.length, users: dayOff },
     onLeave: { count: onLeave.length, users: onLeave },
     onHoliday: { count: onHoliday.length, users: onHoliday },
+    late: { count: late.length, users: late },
+    absent: { count: absent.length, users: absent },
   };
 }
